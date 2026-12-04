@@ -7,6 +7,31 @@ interface Props {
 }
 
 const { radioCards } = Astro.props;
+
+// The filters next to play/stop: bpm in ranges (exact tempos would mostly
+// match one beat each) and the years that have beats. Each choice shows how
+// many beats it holds. The ranges are matched again in the script below.
+const BPM_RANGES = [
+  { value: "lt130", label: "<130", min: 0, max: 129 },
+  { value: "130-149", label: "130–149", min: 130, max: 149 },
+  { value: "150plus", label: "150+", min: 150, max: Infinity },
+];
+const bpmOptions = BPM_RANGES.map((r) => ({
+  value: r.value,
+  label: r.label,
+  count: radioCards.filter((c) => c.tempo >= r.min && c.tempo <= r.max).length,
+})).filter((o) => o.count > 0);
+const years = [...new Set(radioCards.flatMap((c) => (c.year ? [c.year] : [])))].sort((a, b) => b - a);
+const yearOptions = years.map((y) => ({
+  value: String(y),
+  label: String(y),
+  count: radioCards.filter((c) => c.year === y).length,
+}));
+const filters = [
+  { key: "bpm", label: "bpm", options: bpmOptions },
+  { key: "year", label: "year", options: yearOptions },
+  // A filter with one choice filters nothing.
+].filter((f) => f.options.length > 1);
 ---
 
 <section class="radio">
@@ -37,6 +62,7 @@ const { radioCards } = Astro.props;
               isFirst={index === 0}
               index={index}
               beatId={card.id}
+              year={card.year}
               buyable={card.offers.length > 0}
               sold={card.sold}
             />
@@ -46,6 +72,43 @@ const { radioCards } = Astro.props;
     }
   </div>
 
+  {
+    filters.length > 0 && (
+      <div class="radio-filters" id="radio-filters">
+        {filters.map((f) => (
+          <div class="radio-filter" data-filter={f.key}>
+            <button
+              type="button"
+              class="radio-filter-button"
+              aria-haspopup="listbox"
+              aria-expanded="false"
+              data-default={f.label}
+            >
+              <span class="radio-filter-label">{f.label}</span>
+              <span class="radio-filter-arrow" aria-hidden="true">▼</span>
+            </button>
+            <ul class="radio-filter-menu" role="listbox" aria-label={f.label} hidden>
+              <li>
+                <button type="button" role="option" data-value="" data-label={f.label} aria-selected="true">
+                  <span>all</span>
+                  <span>{radioCards.length}</span>
+                </button>
+              </li>
+              {f.options.map((o) => (
+                <li>
+                  <button type="button" role="option" data-value={o.value} data-label={o.label} aria-selected="false">
+                    <span>{o.label}</span>
+                    <span>{o.count}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    )
+  }
+
   <button
     type="button"
     class="radio-head-toggle"
@@ -54,6 +117,15 @@ const { radioCards } = Astro.props;
   >
     play
   </button>
+
+  {
+    filters.length > 0 && (
+      <p class="radio-filter-count" id="radio-filter-count" hidden>
+        <span id="radio-filter-shown"></span> of {radioCards.length} beats ·{" "}
+        <button type="button" id="radio-filter-clear">clear</button>
+      </p>
+    )
+  }
 
   {
     radioCards.length === 0 ? (
@@ -254,7 +326,7 @@ const { radioCards } = Astro.props;
     function startCountdown(secondsRemaining: number) {
       clearInterval(countdownInterval);
 
-      const nextCard = cards()[1];
+      const nextCard = cards().filter((card) => !card.hidden)[1];
       if (!nextCard) return;
 
       const queueElement = nextCard.querySelector<HTMLElement>(
@@ -281,6 +353,7 @@ const { radioCards } = Astro.props;
       const first = cards()[0];
       if (!first || !deck) return;
       deck.appendChild(first);
+      frontVisible();
 
       updatePlayerStatus();
 
@@ -381,8 +454,122 @@ const { radioCards } = Astro.props;
         // list in order.
         (i === 0 ? nowList : nextList).appendChild(item);
         item.classList.toggle("is-playing", i === 0);
+        item.hidden = card.hidden;
       });
     }
+
+    /* ---------- Filters (bpm, year) ---------- */
+    // Same ranges as the frontmatter. Cards that don't match are hidden and
+    // skipped; the radio keeps playing inside the selection.
+    const RANGES: Record<string, [number, number]> = {
+      lt130: [0, 129],
+      "130-149": [130, 149],
+      "150plus": [150, Infinity],
+    };
+    const chosen: Record<string, string> = { bpm: "", year: "" };
+
+    const matches = (card: HTMLElement) => {
+      const range = RANGES[chosen.bpm];
+      const tempo = Number(card.dataset.tempo);
+      if (range && !(tempo >= range[0] && tempo <= range[1])) return false;
+      if (chosen.year && card.dataset.year !== chosen.year) return false;
+      return true;
+    };
+
+    // Rotate hidden cards off the front, the same move playNextTrack makes.
+    // Bounded by the card count, so an all-hidden deck stays put.
+    function frontVisible() {
+      let deckCards = cards();
+      for (let i = 0; i < deckCards.length && deckCards[0].hidden; i++) {
+        deck!.appendChild(deckCards[0]);
+        deckCards = cards();
+      }
+    }
+
+    const countLine = document.getElementById("radio-filter-count");
+    const shownLabel = document.getElementById("radio-filter-shown");
+
+    function applyFilter() {
+      const playing = audios()[0];
+      const wasPlaying = Boolean(playing && !playing.paused);
+      let shown = 0;
+      cards().forEach((card) => {
+        card.hidden = !matches(card);
+        if (!card.hidden) shown++;
+      });
+
+      if (cards()[0]?.hidden) {
+        audios().forEach((audio) => {
+          audio.pause();
+          audio.currentTime = 0;
+        });
+        clearInterval(countdownInterval);
+        frontVisible();
+        updatePlayerStatus();
+        if (wasPlaying && shown) {
+          audios()[0]
+            .play()
+            .catch((error: unknown) => console.error("Error after filtering:", error));
+        }
+      } else {
+        updatePlayerStatus();
+      }
+
+      const active = Boolean(chosen.bpm || chosen.year);
+      if (countLine) countLine.hidden = !active;
+      if (shownLabel) shownLabel.textContent = String(shown);
+    }
+
+    const filterBoxes = Array.from(document.querySelectorAll<HTMLElement>(".radio-filter"));
+    const closeMenus = (except?: HTMLElement) =>
+      filterBoxes.forEach((box) => {
+        if (box === except) return;
+        box.querySelector(".radio-filter-menu")?.setAttribute("hidden", "");
+        box.querySelector(".radio-filter-button")?.setAttribute("aria-expanded", "false");
+      });
+
+    function choose(box: HTMLElement, option: HTMLButtonElement) {
+      const key = box.dataset.filter ?? "";
+      const value = option.dataset.value ?? "";
+      chosen[key] = value;
+      const button = box.querySelector<HTMLElement>(".radio-filter-button");
+      const label = box.querySelector<HTMLElement>(".radio-filter-label");
+      if (label) label.textContent = value ? option.dataset.label ?? value : button?.dataset.default ?? key;
+      button?.toggleAttribute("data-active", Boolean(value));
+      box.querySelectorAll<HTMLElement>("[role=option]").forEach((o) => o.setAttribute("aria-selected", String(o === option)));
+      closeMenus();
+      applyFilter();
+    }
+
+    filterBoxes.forEach((box) => {
+      const button = box.querySelector<HTMLButtonElement>(".radio-filter-button");
+      const menu = box.querySelector<HTMLElement>(".radio-filter-menu");
+      if (!button || !menu) return;
+      button.addEventListener("click", () => {
+        const open = menu.hidden;
+        closeMenus(box);
+        menu.hidden = !open;
+        button.setAttribute("aria-expanded", String(open));
+        if (open) menu.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
+      });
+      menu.querySelectorAll<HTMLButtonElement>("[role=option]").forEach((option) =>
+        option.addEventListener("click", () => choose(box, option)),
+      );
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!(e.target as HTMLElement).closest(".radio-filter")) closeMenus();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeMenus();
+    });
+
+    document.getElementById("radio-filter-clear")?.addEventListener("click", () => {
+      filterBoxes.forEach((box) => {
+        const all = box.querySelector<HTMLButtonElement>('[role=option][data-value=""]');
+        if (all) choose(box, all);
+      });
+    });
 
     document
       .querySelectorAll<HTMLButtonElement>("[data-skip-to]")
@@ -420,20 +607,126 @@ const { radioCards } = Astro.props;
     order: 1;
     flex: 1 1 auto;
   }
-  .radio-head-toggle {
+  .radio-filters {
     order: 2;
     flex: none;
   }
-  .radio-deck {
+  .radio-head-toggle {
     order: 3;
+    flex: none;
+  }
+  .radio-filter-count {
+    order: 4;
+    flex: 0 0 100%;
+  }
+  .radio-deck {
+    order: 5;
     flex: 0 0 100%;
     min-width: 0;
   }
   .radio-empty,
   .radio-queue {
-    order: 4;
+    order: 6;
     flex: 0 0 100%;
     min-width: 0;
+  }
+
+  /* bpm ▼ / year ▼: the play button's look, black once a choice is made. */
+  .radio-filters {
+    display: flex;
+    gap: 6px;
+  }
+  .radio-filter {
+    position: relative;
+  }
+  .radio-filter-button {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-family: "Tiny5", sans-serif;
+    font-size: 14px;
+    line-height: 1;
+    white-space: nowrap;
+    background-color: #bdbdbd;
+    border: 2px solid #000300;
+    border-bottom-width: 4px;
+    color: #000300;
+    padding: 5px 8px;
+    cursor: crosshair;
+  }
+  .radio-filter-button:hover {
+    background-color: #00ff2f;
+  }
+  .radio-filter-button[data-active] {
+    background-color: #000300;
+    color: #fffeff;
+  }
+  .radio-filter-arrow {
+    font-size: 9px;
+  }
+  /* The drop-down list, Win95 style: white, blue for the current choice. */
+  .radio-filter-menu {
+    position: absolute;
+    z-index: 20;
+    top: calc(100% + 2px);
+    right: 0;
+    min-width: 130px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    background-color: #fffeff;
+    border: 2px solid #000300;
+    box-shadow: 3px 3px 0 #000300;
+  }
+  .radio-filter-menu[hidden] {
+    display: none;
+  }
+  .radio-filter-menu button {
+    display: flex;
+    justify-content: space-between;
+    gap: 14px;
+    width: 100%;
+    padding: 4px 8px;
+    border: none;
+    background: none;
+    color: #000300;
+    font-family: "Tiny5", sans-serif;
+    font-size: 14px;
+    text-align: left;
+    cursor: crosshair;
+  }
+  .radio-filter-menu button span + span {
+    opacity: 0.6;
+  }
+  .radio-filter-menu button[aria-selected="true"],
+  .radio-filter-menu button:hover,
+  .radio-filter-menu button:focus-visible {
+    background-color: #0a5fb4;
+    color: #fffeff;
+    outline: none;
+  }
+
+  .radio-filter-count {
+    margin: -6px 0 0;
+    font-family: "Tiny5", sans-serif;
+    font-size: 13px;
+    color: #797676;
+  }
+  .radio-filter-count[hidden] {
+    display: none;
+  }
+  .radio-filter-count button {
+    padding: 0;
+    border: none;
+    background: none;
+    color: #000300;
+    font: inherit;
+    text-decoration: underline;
+    cursor: crosshair;
+  }
+
+  .radio-queue-item[hidden] {
+    display: none;
   }
 
   /* astroland's BIGfuckofftext, sized for a window: Ojuju at full weight with

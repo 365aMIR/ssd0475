@@ -2,8 +2,8 @@ import type { CollectionConfig } from 'payload';
 import { authenticated } from '@/hooks/authenticated';
 
 // The radio. Each beat plays its preview; the licences on offer follow from
-// the files you upload: an mp3 makes the mp3 lease buyable, a wav the wav
-// lease and the exclusive. Prices are the same for every beat, under
+// the files you upload: an mp3 (or the preview, with "preview is ook de mp3")
+// makes the mp3 lease buyable, a wav the wav lease and the exclusive. Prices are the same for every beat, under
 // Shop instellingen → Beat prijzen.
 //
 // After an exclusive is bought the Stripe webhook ticks "Verkocht": the beat
@@ -27,14 +27,23 @@ export const Beats: CollectionConfig = {
         {
             type: 'row',
             fields: [
-                { name: 'title', label: 'Titel', type: 'text', required: true, admin: { width: '50%', description: 'Zoals op de kaart, bijv. ROJO' } },
-                { name: 'tempo', label: 'Tempo (bpm)', type: 'number', required: true, min: 1, admin: { width: '25%' } },
+                { name: 'title', label: 'Titel', type: 'text', required: true, admin: { width: '40%', description: 'Zoals op de kaart, bijv. ROJO' } },
+                { name: 'tempo', label: 'Tempo (bpm)', type: 'number', required: true, min: 1, admin: { width: '20%' } },
+                {
+                    name: 'year',
+                    label: 'Jaar',
+                    type: 'number',
+                    min: 2000,
+                    max: 2100,
+                    defaultValue: () => new Date().getFullYear(),
+                    admin: { width: '20%', description: 'Voor het filter in de radio.' },
+                },
                 {
                     name: 'order',
                     label: 'Volgorde',
                     type: 'number',
                     defaultValue: 0,
-                    admin: { width: '25%', description: 'Laag eerst in de radio.' },
+                    admin: { width: '20%', description: 'Laag eerst in de radio.' },
                 },
             ],
         },
@@ -49,6 +58,15 @@ export const Beats: CollectionConfig = {
             },
         },
         {
+            name: 'previewIsMp3',
+            label: 'De preview is ook de mp3 die kopers krijgen',
+            type: 'checkbox',
+            defaultValue: true,
+            admin: {
+                description: 'Aan: geen aparte mp3 uploaden, de mp3 lease (en de mp3 bij wav lease en exclusive) is het preview-bestand. Uit: upload hieronder een eigen mp3.',
+            },
+        },
+        {
             type: 'row',
             fields: [
                 {
@@ -56,7 +74,7 @@ export const Beats: CollectionConfig = {
                     label: 'mp3 (voor mp3 lease)',
                     type: 'upload',
                     relationTo: 'beat-files',
-                    admin: { width: '50%' },
+                    admin: { width: '50%', condition: (data) => !data?.previewIsMp3 },
                 },
                 {
                     name: 'wav',

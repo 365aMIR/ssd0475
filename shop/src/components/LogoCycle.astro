@@ -1,16 +1,19 @@
 ---
 /**
  * The ssdssd wordmark from the radio site's Sticker: click to step through the
- * nine colourways. Here it sits still in the header (no dragging) and
+ * colourways (3, 5 and 9 are out of the rotation). Here it sits still in the header (no dragging) and
  * remembers the last colour per visitor. Styles: globals/_header.scss.
  */
 interface Props {
-    /** Which colourway (1–9) a first-time visitor sees. */
+    /** Which colourway (by its file number) a first-time visitor sees. */
     start?: number;
 }
 
 const { start = 8 } = Astro.props;
-const frames = Array.from({ length: 9 }, (_, i) => `/img/shop/logo-${i + 1}.png`);
+// The logo-N.png files in the rotation, in click order.
+const COLOURWAYS = [1, 2, 4, 6, 7, 8];
+const frames = COLOURWAYS.map((n) => `/img/shop/logo-${n}.png`);
+const first = Math.max(0, COLOURWAYS.indexOf(start));
 ---
 
 <button
@@ -20,7 +23,7 @@ const frames = Array.from({ length: 9 }, (_, i) => `/img/shop/logo-${i + 1}.png`
     title="southsidedinero — klik om te kleuren"
 >
     <img
-        src={frames[start - 1]}
+        src={frames[first]}
         alt="southsidedinero"
         width="1146"
         height="576"
@@ -28,14 +31,15 @@ const frames = Array.from({ length: 9 }, (_, i) => `/img/shop/logo-${i + 1}.png`
     />
 </button>
 
-<script is:inline define:vars={{ frames, start }}>
+<script is:inline define:vars={{ frames, first }}>
     (() => {
-        const KEY = 'ssd:logo';
-        let i = start - 1;
+        // Remembers the file, not the position, so a colourway taken out of
+        // the rotation falls back to the default instead of a neighbour.
+        const KEY = 'ssd:logo-src';
+        let i = first;
         try {
-            const raw = localStorage.getItem(KEY);
-            const saved = raw === null ? NaN : Number(raw);
-            if (Number.isInteger(saved) && saved >= 0 && saved < frames.length) i = saved;
+            const saved = frames.indexOf(localStorage.getItem(KEY));
+            if (saved >= 0) i = saved;
         } catch {}
 
         const paint = () =>
@@ -49,7 +53,7 @@ const frames = Array.from({ length: 9 }, (_, i) => `/img/shop/logo-${i + 1}.png`
                 i = (i + 1) % frames.length;
                 paint();
                 try {
-                    localStorage.setItem(KEY, String(i));
+                    localStorage.setItem(KEY, frames[i]);
                 } catch {}
             }),
         );

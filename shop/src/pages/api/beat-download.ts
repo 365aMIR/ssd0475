@@ -60,7 +60,8 @@ export const GET: APIRoute = async ({ url }) => {
     const stored = beat.files[file as BeatFileKey];
     if (!stored) return new Response('Not found', { status: 404 });
 
-    const res = await backendFetch(`/api/beat-files/file/${encodeURIComponent(stored.filename)}`);
+    // The preview (public, on the CDN) or a private file from the admin.
+    const res = stored.url ? await fetch(stored.url) : await backendFetch(`/api/beat-files/file/${encodeURIComponent(stored.filename)}`);
     if (!res.ok || !res.body) {
         console.error(`[beat-download] admin answered ${res.status} for ${stored.filename}`);
         return new Response('Download failed, try again in a minute.', { status: 502 });

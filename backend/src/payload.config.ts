@@ -19,6 +19,7 @@ import { ShopSettings } from './globals/ShopSettings';
 import { SiteContent } from './globals/SiteContent';
 import { stripeWebhook } from './stripe/webhook';
 import { bunnyAdapter } from './storage/bunny';
+import { backfillBeats } from './hooks/backfillBeats';
 
 const filename = fileURLToPath(import.meta.url);
 const dirname = path.dirname(filename);
@@ -63,6 +64,9 @@ export default buildConfig({
     globals: [ShopSettings, SiteContent],
 
     endpoints: [stripeWebhook],
+
+    // Beats from before the year field: see hooks/backfillBeats.ts.
+    onInit: backfillBeats,
 
     editor: lexicalEditor(),
 

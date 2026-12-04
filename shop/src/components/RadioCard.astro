@@ -6,13 +6,15 @@ interface Props {
   isFirst: boolean;
   index: number;
   /** Admin id of the beat; with `buyable` it gets a buy button. */
+  /** For the radio's year filter. */
+  year?: number | null;
   beatId?: string;
   buyable?: boolean;
   /** Exclusive bought: faded, with a SOLD tag, no buy button. */
   sold?: boolean;
 }
 
-const { title, tempo, mp3Url, isFirst, index, beatId = '', buyable = false, sold = false } = Astro.props;
+const { title, tempo, year = null, mp3Url, isFirst, index, beatId = '', buyable = false, sold = false } = Astro.props;
 
 // Four mascots dealt out in deck order and cycling: card 1 gets br 1, card 5
 // gets br 1 again. Keyed to the track's own index, so a card keeps its dog as
@@ -27,7 +29,7 @@ const mascot = MASCOTS[index % MASCOTS.length];
 const mascotUrl = encodeURI(`/img/${mascot.file}`);
 ---
 
-<div class="radio-card" data-index={index} data-playing={isFirst ? '' : undefined} data-sold={sold ? '' : undefined}>
+<div class="radio-card" data-index={index} data-tempo={tempo} data-year={year ?? ''} data-playing={isFirst ? '' : undefined} data-sold={sold ? '' : undefined}>
   <div class="radio-card-tophalf">
     {sold && (
       <div class="radio-card-sold" aria-label="sold">

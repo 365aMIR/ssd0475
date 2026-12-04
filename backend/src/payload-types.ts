@@ -257,6 +257,10 @@ export interface Beat {
   title: string;
   tempo: number;
   /**
+   * Voor het filter in de radio.
+   */
+  year?: number | null;
+  /**
    * Laag eerst in de radio.
    */
   order?: number | null;
@@ -264,6 +268,10 @@ export interface Beat {
    * Openbaar: iedereen kan deze afspelen en dus ook opslaan. Wil je dat niet, upload dan een kortere of lagere-kwaliteit versie.
    */
   preview: string | BeatPreview;
+  /**
+   * Aan: geen aparte mp3 uploaden, de mp3 lease (en de mp3 bij wav lease en exclusive) is het preview-bestand. Uit: upload hieronder een eigen mp3.
+   */
+  previewIsMp3?: boolean | null;
   mp3?: (string | null) | BeatFile;
   wav?: (string | null) | BeatFile;
   /**
@@ -538,8 +546,10 @@ export interface SubscribersSelect<T extends boolean = true> {
 export interface BeatsSelect<T extends boolean = true> {
   title?: T;
   tempo?: T;
+  year?: T;
   order?: T;
   preview?: T;
+  previewIsMp3?: T;
   mp3?: T;
   wav?: T;
   extra?: T;

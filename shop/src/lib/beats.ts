@@ -9,6 +9,8 @@ export interface Beat {
     id: string;
     title: string;
     tempo: number;
+    /** For the radio's year filter; null when not filled in. */
+    year: number | null;
     /** Shown verbatim in the queue list. */
     file: string;
     mp3Url: string;
@@ -22,6 +24,8 @@ export interface Beat {
 export interface BeatFile {
     filename: string;
     filesize: number;
+    /** Set for the preview: a public link (Bunny CDN) instead of a private file in the admin. */
+    url?: string;
 }
 export interface BeatWithFiles extends Beat {
     files: Partial<Record<BeatFileKey, BeatFile>>;
@@ -36,7 +40,9 @@ interface PayloadBeat {
     id: string;
     title: string;
     tempo: number;
+    year?: number | null;
     sold?: boolean | null;
+    previewIsMp3?: boolean | null;
     preview?: PayloadFile | string | null;
     mp3?: PayloadFile | string | null;
     wav?: PayloadFile | string | null;
@@ -61,13 +67,21 @@ function toBeat(doc: PayloadBeat, prices: Prices): BeatWithFiles {
     const preview = typeof doc.preview === 'object' ? doc.preview : null;
     // On Bunny the preview's url is its CDN link; without Bunny (local dev)
     // it's a path on the admin.
-    const url = preview?.url ?? '';
+    const raw = preview?.url ?? '';
+    const url = raw.startsWith('/') ? `${backendBase()}${raw}` : raw;
+    // "De preview is ook de mp3" (on unless switched off): buyers get the
+    // preview file as their mp3.
+    if (doc.previewIsMp3 !== false) {
+        delete files.mp3;
+        if (preview?.filename && url) files.mp3 = { filename: preview.filename, filesize: preview.filesize ?? 0, url };
+    }
     return {
         id: String(doc.id),
         title: doc.title,
         tempo: doc.tempo,
+        year: doc.year ?? null,
         file: `${doc.title} _ @su00ki ${doc.tempo}.mp3`,
-        mp3Url: url.startsWith('/') ? `${backendBase()}${url}` : url,
+        mp3Url: url,
         sold,
         offers: sold ? [] : LICENCES.filter((l) => files[l.needs]).map((l) => ({ key: l.key, price: prices[l.key] })),
         files,
@@ -165,7 +179,7 @@ export function getLocalBeats(): Beat[] {
                 // segment as the browser sends it, and over-encoding "@" 404s.
                 const href = encodeURI(file).replace(/#/g, '%23').replace(/\?/g, '%3F');
 
-                return { id: '', title, tempo, file, mp3Url: `/beats/${href}`, sold: false, offers: [] };
+                return { id: '', title, tempo, year: null, file, mp3Url: `/beats/${href}`, sold: false, offers: [] };
             });
         localCache = beats;
         return beats;
