@@ -1,0 +1,48 @@
+---
+import LegalPage from '../components/LegalPage.astro';
+import { CREDIT, LICENCES } from '../lib/licences';
+
+// Public page, also while the shop is locked. Linked from the buy popup in
+// the radio and printed on every licence PDF. The bullet points per licence
+// come from lib/licences.ts, so they always match the popup.
+const email = 'amirdessouky@gmail.com';
+---
+
+<LegalPage
+    title="licence terms"
+    file="licence.txt"
+>
+    <p class="block-legal-updated">Last updated: 4 December 2026</p>
+
+    <p>
+        These are the terms for beats bought from the radio on southsidedinero.com, produced by su00ki. Your licence starts when your payment is
+        complete. Your licence PDF shows your licence, your name and the date.
+    </p>
+
+    {
+        LICENCES.map((l) => (
+            <>
+                <h2>{l.name}</h2>
+                <ul>
+                    {l.points.map((p) => (
+                        <li>{p}</li>
+                    ))}
+                </ul>
+            </>
+        ))
+    }
+
+    <h2>For every licence</h2>
+    <ul>
+        <li><b>{CREDIT}</b>: put "prod. su00ki" in the title or credits of your release.</li>
+        <li>su00ki stays the owner of the beat. You buy the right to use it, not the beat itself.</li>
+        <li>You can't resell, share or upload the beat on its own, or claim it as yours.</li>
+        <li>An exclusive takes the beat off the market from then on. Leases bought before it stay valid.</li>
+    </ul>
+
+    <h2>Downloads</h2>
+    <p>
+        Files are a digital product you get right after paying, so there are no refunds once you've downloaded them. Lost your files or something
+        wrong? Mail <a href={`mailto:${email}`}>{email}</a>.
+    </p>
+</LegalPage>

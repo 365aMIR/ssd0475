@@ -1,0 +1,229 @@
+---
+/**
+ * The buy popup of the radio: pick a licence for one beat and go to Stripe.
+ * Opened by any [data-beat-buy] button (on the cards and in the queue,
+ * Radio.astro). The beats and their prices are passed in as JSON; the
+ * licence texts come from lib/licences.ts.
+ * Styles: blocks/_beats.scss
+ */
+import type { Beat } from '../lib/beats';
+import { LICENCES } from '../lib/licences';
+
+interface Props {
+    beats: Beat[];
+}
+
+const { beats } = Astro.props;
+const forSale = beats.filter((b) => b.offers.length).map(({ id, title, tempo, offers }) => ({ id, title, tempo, offers }));
+---
+
+{
+    forSale.length > 0 && (
+        <dialog
+            class="block-beat-modal"
+            id="beat-modal"
+            aria-labelledby="bm-title"
+        >
+            <div class="block-beat-window">
+                <header class="block-beat-window-bar">
+                    <span>buy_beat.exe</span>
+                    <form method="dialog">
+                        <button
+                            class="block-beat-window-x"
+                            aria-label="Close"
+                        >
+                            x
+                        </button>
+                    </form>
+                </header>
+
+                <div class="block-beat-modal-body">
+                    <div class="block-beat-modal-head">
+                        <span
+                            class="block-beat-modal-cover"
+                            aria-hidden="true"
+                        >
+                            <img
+                                src="/img/cd_audio_cd-0_256.png"
+                                width="36"
+                                height="36"
+                                alt=""
+                            />
+                        </span>
+                        <span class="block-beat-modal-heading">
+                            <span class="block-beat-modal-path">c:\su00ki\beats\</span>
+                            <span
+                                class="block-beat-modal-title"
+                                id="bm-title"
+                            ></span>
+                            <span
+                                class="block-beat-modal-meta"
+                                id="bm-meta"
+                            ></span>
+                        </span>
+                    </div>
+
+                    <fieldset class="block-beat-modal-licences">
+                        <legend>choose your licence</legend>
+                        {
+                            LICENCES.map((l) => (
+                                <label
+                                    class="block-beat-modal-option"
+                                    data-licence={l.key}
+                                >
+                                    <input
+                                        type="radio"
+                                        name="licence"
+                                        value={l.key}
+                                    />
+                                    <span
+                                        class="block-beat-modal-dot"
+                                        aria-hidden="true"
+                                    />
+                                    <span class="block-beat-modal-option-text">
+                                        <span class="block-beat-modal-option-name">
+                                            {l.name}
+                                            {l.key === 'exclusive' && <span class="block-beat-modal-owner">1 owner</span>}
+                                        </span>
+                                        <ul>
+                                            {l.points.map((p) => (
+                                                <li>{p}</li>
+                                            ))}
+                                        </ul>
+                                    </span>
+                                    <span
+                                        class="block-beat-modal-price"
+                                        data-price
+                                    />
+                                </label>
+                            ))
+                        }
+                    </fieldset>
+
+                    <label class="block-beat-modal-agree">
+                        <input
+                            type="checkbox"
+                            id="bm-agree"
+                        />
+                        <span>
+                            i agree to the <a
+                                href="/licence"
+                                target="_blank">licence terms</a
+                            >
+                        </span>
+                    </label>
+
+                    <p
+                        class="block-beat-modal-error"
+                        id="bm-error"
+                        role="alert"
+                    >
+                    </p>
+
+                    <div class="block-beat-modal-foot">
+                        <button
+                            type="button"
+                            class="block-beat-modal-checkout"
+                            id="bm-checkout"
+                        >
+                            checkout
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </dialog>
+
+        <script
+            type="application/json"
+            id="ssd-beats"
+            set:html={JSON.stringify(forSale)}
+        />
+    )
+}
+
+<script>
+    import { euro } from '../lib/licences';
+
+    type Offer = { key: string; price: number };
+    type SaleBeat = { id: string; title: string; tempo: number; offers: Offer[] };
+
+    const modal = document.getElementById('beat-modal') as HTMLDialogElement | null;
+    const data = document.getElementById('ssd-beats');
+    if (modal && data) {
+        const beats: SaleBeat[] = JSON.parse(data.textContent || '[]');
+        const title = document.getElementById('bm-title')!;
+        const meta = document.getElementById('bm-meta')!;
+        const agree = document.getElementById('bm-agree') as HTMLInputElement;
+        const error = document.getElementById('bm-error')!;
+        const checkout = document.getElementById('bm-checkout') as HTMLButtonElement;
+        const options = Array.from(modal.querySelectorAll<HTMLLabelElement>('[data-licence]'));
+        let current: SaleBeat | undefined;
+
+        const chosen = () => current?.offers.find((o) => o.key === modal.querySelector<HTMLInputElement>('input[name="licence"]:checked')?.value);
+
+        function refresh() {
+            const offer = chosen();
+            checkout.textContent = offer ? `checkout ${euro(offer.price)}` : 'checkout';
+            checkout.disabled = !offer || !agree.checked;
+            options.forEach((o) => o.classList.toggle('is-checked', Boolean(o.querySelector<HTMLInputElement>('input')?.checked)));
+        }
+
+        function open(id: string) {
+            current = beats.find((b) => b.id === id);
+            if (!current) return;
+            title.textContent = current.title;
+            meta.textContent = `${current.tempo} bpm · prod. su00ki`;
+            error.textContent = '';
+            // Only the licences this beat has; the wav lease picked when there.
+            const keys = current.offers.map((o) => o.key);
+            const pick = keys.includes('wav') ? 'wav' : keys[0];
+            options.forEach((o) => {
+                const key = o.dataset.licence ?? '';
+                const offer = current!.offers.find((x) => x.key === key);
+                o.hidden = !offer;
+                const input = o.querySelector('input')!;
+                input.checked = key === pick;
+                const price = o.querySelector<HTMLElement>('[data-price]');
+                if (price) price.textContent = offer ? euro(offer.price) : '';
+            });
+            refresh();
+            modal!.showModal();
+        }
+
+        document.addEventListener('click', (e) => {
+            const button = (e.target as HTMLElement).closest<HTMLElement>('[data-beat-buy]');
+            if (!button) return;
+            e.preventDefault();
+            open(button.dataset.beatBuy ?? '');
+        });
+
+        modal.addEventListener('change', refresh);
+        // A click on the backdrop closes, like the product popup.
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) modal.close();
+        });
+
+        checkout.addEventListener('click', async () => {
+            const offer = chosen();
+            if (!current || !offer || !agree.checked) return;
+            checkout.disabled = true;
+            error.textContent = '';
+            try {
+                const res = await fetch('/api/beat-checkout', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ beat: current.id, licence: offer.key, agree: true }),
+                });
+                const body = await res.json();
+                if (res.ok && body.url) {
+                    window.location.href = body.url;
+                    return;
+                }
+                error.textContent = body.error || 'Something went wrong, try again.';
+            } catch {
+                error.textContent = 'No connection, try again.';
+            }
+            refresh();
+        });
+    }
+</script>

@@ -3,7 +3,7 @@ import { authenticated } from '@/hooks/authenticated';
 
 // Orders are made by the Stripe webhook (src/stripe/webhook.ts) after a
 // payment succeeds, never by hand. You only change the status: betaald →
-// verzonden. Refunds go through the Stripe dashboard.
+// verzonden. A beat order is done as soon as it's paid (status "Beat"). Refunds go through the Stripe dashboard.
 export const Orders: CollectionConfig = {
     slug: 'orders',
     labels: { singular: 'Bestelling', plural: 'Bestellingen' },
@@ -28,9 +28,28 @@ export const Orders: CollectionConfig = {
             options: [
                 { label: 'Betaald, nog versturen', value: 'paid' },
                 { label: 'Verzonden', value: 'shipped' },
+                { label: 'Beat, gedownload via de site', value: 'digital' },
                 { label: 'Terugbetaald / geannuleerd', value: 'cancelled' },
             ],
             admin: { position: 'sidebar' },
+        },
+        {
+            name: 'beat',
+            label: 'Beat',
+            type: 'relationship',
+            relationTo: 'beats',
+            admin: { position: 'sidebar', readOnly: true, condition: (data) => Boolean(data?.beat) },
+        },
+        {
+            name: 'licence',
+            label: 'Licentie',
+            type: 'select',
+            options: [
+                { label: 'mp3 lease', value: 'mp3' },
+                { label: 'wav lease', value: 'wav' },
+                { label: 'exclusive', value: 'exclusive' },
+            ],
+            admin: { position: 'sidebar', readOnly: true, condition: (data) => Boolean(data?.licence) },
         },
         {
             name: 'trackAndTrace',

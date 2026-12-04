@@ -36,6 +36,9 @@ const { radioCards } = Astro.props;
               mp3Url={card.mp3Url}
               isFirst={index === 0}
               index={index}
+              beatId={card.id}
+              buyable={card.offers.length > 0}
+              sold={card.sold}
             />
           ))}
         </div>
@@ -63,7 +66,11 @@ const { radioCards } = Astro.props;
             <li class="radio-queue-item is-playing" data-index={index}>
               <button type="button" data-skip-to={index}>
                 {card.file}
+                {card.sold && <span class="radio-queue-sold"> [sold]</span>}
               </button>
+              {card.offers.length > 0 && (
+                <button type="button" class="radio-buy" data-beat-buy={card.id} aria-label={`buy ${card.title}`}>buy →</button>
+              )}
             </li>
           ))}
         </ul>
@@ -74,7 +81,11 @@ const { radioCards } = Astro.props;
             <li class="radio-queue-item" data-index={i + 1}>
               <button type="button" data-skip-to={i + 1}>
                 {card.file}
+                {card.sold && <span class="radio-queue-sold"> [sold]</span>}
               </button>
+              {card.offers.length > 0 && (
+                <button type="button" class="radio-buy" data-beat-buy={card.id} aria-label={`buy ${card.title}`}>buy →</button>
+              )}
             </li>
           ))}
         </ul>
@@ -506,10 +517,23 @@ const { radioCards } = Astro.props;
     padding: 0;
   }
 
-  /* One track in the queue; clicking it skips the radio straight there. */
-  .radio-queue-item button {
+  /* One track in the queue; clicking it skips the radio straight there. The
+     one playing gets a small buy button behind it. */
+  .radio-queue-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .radio-queue-item:not(.is-playing) .radio-buy {
+    display: none;
+  }
+  .radio-queue-sold {
+    color: #c8102e;
+  }
+  .radio-queue-item button[data-skip-to] {
     display: block;
-    width: 100%;
+    flex: 0 1 auto;
+    min-width: 0;
     padding: 2px 0;
     border: none;
     background: none;
@@ -522,18 +546,18 @@ const { radioCards } = Astro.props;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .radio-queue-item button::before {
+  .radio-queue-item button[data-skip-to]::before {
     content: "* ";
     vertical-align: middle;
   }
-  .radio-queue-item button:hover {
+  .radio-queue-item button[data-skip-to]:hover {
     color: #000300;
     text-decoration: underline;
   }
-  .radio-queue-item.is-playing button {
+  .radio-queue-item.is-playing button[data-skip-to] {
     color: #000300;
   }
-  .radio-queue-item.is-playing button::before {
+  .radio-queue-item.is-playing button[data-skip-to]::before {
     color: #f80000;
   }
 

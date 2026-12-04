@@ -1,7 +1,7 @@
 import type { GlobalConfig } from 'payload';
 import { authenticated } from '@/hooks/authenticated';
 
-// The lock before a drop, and the shipping zones shown on the receipt. The
+// The lock before a drop, the beat prices, and the shipping zones shown on the receipt. The
 // visitor picks a zone before paying; Stripe then only accepts an address in
 // that zone's countries and charges that zone's price.
 export const ShopSettings: GlobalConfig = {
@@ -24,6 +24,22 @@ export const ShopSettings: GlobalConfig = {
                 description:
                     'Aan: bezoekers zien het inlogscherm en alleen wie het wachtwoord heeft ziet de producten. Uit: de drop is live en iedereen ziet de shop. De shop neemt het binnen 10 seconden over.',
             },
+        },
+        {
+            name: 'beatPrices',
+            label: 'Beat prijzen',
+            type: 'group',
+            admin: { description: 'Voor elke beat in de radio hetzelfde.' },
+            fields: [
+                {
+                    type: 'row',
+                    fields: [
+                        { name: 'mp3Lease', label: 'mp3 lease (€)', type: 'number', required: true, min: 1, defaultValue: 25, admin: { width: '33%', step: 0.01 } },
+                        { name: 'wavLease', label: 'wav lease (€)', type: 'number', required: true, min: 1, defaultValue: 45, admin: { width: '33%', step: 0.01 } },
+                        { name: 'exclusive', label: 'exclusive (€)', type: 'number', required: true, min: 1, defaultValue: 250, admin: { width: '33%', step: 0.01 } },
+                    ],
+                },
+            ],
         },
         {
             name: 'shippingZones',

@@ -5,7 +5,8 @@ import Stripe from 'stripe';
  * POST /api/stripe-webhook
  *
  * Stripe calls this after a checkout. A paid session becomes an order in the
- * admin and lowers the stock of the sizes that were bought.
+ * admin and lowers the stock of the sizes that were bought. A beat from the
+ * radio becomes an order too, and an exclusive marks the beat sold.
  *
  * In the Stripe dashboard: Developers → Webhooks → add endpoint
  * https://admin.southsidedinero.com/api/stripe-webhook with the events
@@ -29,6 +30,8 @@ export async function createOrderFromSession(payload: Payload, session: Stripe.C
         overrideAccess: true,
     });
     if (existing.docs.length) return 'already recorded';
+
+    if (session.metadata?.kind === 'beat') return recordBeatSale(payload, session);
 
     let lines: MetaLine[] = [];
     try {
@@ -112,6 +115,61 @@ export async function createOrderFromSession(payload: Payload, session: Stripe.C
         },
     });
     return 'order created';
+}
+
+const LICENCE_NAMES: Record<string, string> = { mp3: 'mp3 lease', wav: 'wav lease', exclusive: 'exclusive' };
+
+/**
+ * A beat from the radio (shop/src/pages/api/beat-checkout.ts). The buyer
+ * downloads straight from the shop's thanks page; here it becomes an order for
+ * your records, and an exclusive takes the beat off the market.
+ */
+async function recordBeatSale(payload: Payload, session: Stripe.Checkout.Session) {
+    const beatId = session.metadata?.beat ?? '';
+    const licence = session.metadata?.licence ?? '';
+    const email = session.customer_details?.email ?? '';
+
+    let beat = null;
+    try {
+        beat = await payload.findByID({ collection: 'beats', id: beatId, depth: 0, overrideAccess: true });
+    } catch {
+        beat = null;
+    }
+
+    if (beat && licence === 'exclusive') {
+        await payload.update({
+            collection: 'beats',
+            id: beat.id,
+            overrideAccess: true,
+            data: { sold: true, soldTo: email },
+        });
+    }
+
+    const artist = session.custom_fields?.find((f) => f.key === 'artist')?.text?.value ?? '';
+    await payload.create({
+        collection: 'orders',
+        overrideAccess: true,
+        data: {
+            status: 'digital',
+            name: artist || session.customer_details?.name || '',
+            email,
+            beat: beat?.id,
+            licence: licence as 'mp3' | 'wav' | 'exclusive',
+            items: [
+                {
+                    name: `${beat?.title ?? beatId} · ${LICENCE_NAMES[licence] ?? licence}`,
+                    size: licence,
+                    quantity: 1,
+                    unitPrice: toEuro(session.amount_subtotal),
+                },
+            ],
+            total: toEuro(session.amount_total),
+            discount: toEuro(session.total_details?.amount_discount),
+            stripeSessionId: session.id,
+            stripePaymentIntent: typeof session.payment_intent === 'string' ? session.payment_intent : (session.payment_intent?.id ?? ''),
+        },
+    });
+    return licence === 'exclusive' ? 'beat order created, marked sold' : 'beat order created';
 }
 
 export const stripeWebhook: Endpoint = {

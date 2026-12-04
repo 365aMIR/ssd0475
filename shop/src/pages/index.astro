@@ -5,6 +5,7 @@ import Radio from '../components/Radio.astro';
 import DesktopSection from '../components/DesktopSection.astro';
 import ProductCard from '../components/ProductCard.astro';
 import ProductModal from '../components/ProductModal.astro';
+import BeatModal from '../components/BeatModal.astro';
 import CartReceipt from '../components/CartReceipt.astro';
 import LogoCycle from '../components/LogoCycle.astro';
 import Vault from '../components/Vault.astro';
@@ -15,10 +16,11 @@ import { getContent, paragraphs } from '../lib/content.server';
 import { ep } from '../data/ep';
 import { getBeats } from '../lib/beats';
 
-// Server-rendered like libre-dash: the radio reads public/beats on each request.
+// Server-rendered like libre-dash. The radio's beats come from the admin
+// (Radio → Beats), or from public/beats without one (lib/beats.ts).
 export const prerender = false;
 
-const radioCards = getBeats();
+const radioCards = await getBeats();
 
 // Lockout before a drop (lib/lock.server.ts, set per request in middleware.ts):
 // visitors who haven't logged in get only the desktop with the login dialog.
@@ -515,6 +517,8 @@ const fileName = (name: string) => name.toLowerCase().replace(/\s+/g, '_') + '.j
             </>
         )
     }
+    <!-- Outside the lock: the radio plays, and sells, before the drop too. -->
+    <BeatModal beats={radioCards} />
     <script>
         import { startShop } from '../lib/shop-client';
         startShop();

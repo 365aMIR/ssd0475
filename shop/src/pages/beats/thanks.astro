@@ -1,0 +1,122 @@
+---
+import Base from '../../layouts/Base.astro';
+import Stripe from 'stripe';
+import { getBeatForSale, type BeatWithFiles } from '../../lib/beats';
+import { CREDIT, euro, licenceByKey, type Licence } from '../../lib/licences';
+
+export const prerender = false;
+
+// Where Stripe sends someone after buying a beat from the radio
+// (api/beat-checkout.ts). Only shows the downloads when Stripe says it's
+// paid; each button goes through api/beat-download.ts, which checks again.
+// Styles: blocks/_beats.scss
+const id = Astro.url.searchParams.get('session_id') ?? '';
+let paid = false;
+let total = 0;
+let licence: Licence | undefined;
+let beat: BeatWithFiles | null = null;
+if (id.startsWith('cs_') && process.env.STRIPE_SECRET_KEY) {
+    try {
+        const session = await new Stripe(process.env.STRIPE_SECRET_KEY).checkout.sessions.retrieve(id);
+        if (session.metadata?.kind === 'beat') {
+            paid = session.payment_status === 'paid';
+            total = (session.amount_total ?? 0) / 100;
+            licence = licenceByKey(session.metadata.licence ?? '');
+            beat = await getBeatForSale(session.metadata.beat ?? '');
+        }
+    } catch {
+        paid = false;
+    }
+}
+
+const mb = (bytes: number) => (bytes ? `${(bytes / 1_000_000).toFixed(bytes < 10_000_000 ? 1 : 0)} MB` : '');
+const extOf = (name: string) => name.split('.').pop()?.toLowerCase() ?? '';
+
+const downloads =
+    paid && beat && licence
+        ? [
+              ...licence.files.flatMap((key) => {
+                  const f = beat!.files[key];
+                  if (!f) return [];
+                  const ext = extOf(f.filename);
+                  const name = key === 'extra' ? `${beat!.title} _ su00ki extra.${ext}` : `${beat!.title} _ su00ki ${beat!.tempo}.${ext}`;
+                  return [{ key, ext, name, meta: [key === 'extra' ? 'extra' : ext, mb(f.filesize)].filter(Boolean).join(' · '), main: key === licence!.files[0] }];
+              }),
+              { key: 'licence', ext: 'pdf', name: `licence_${beat.title}_${licence.key}.pdf`, meta: 'your licence · in your name', main: false },
+          ]
+        : [];
+const href = (key: string) => `/api/beat-download?session_id=${encodeURIComponent(id)}&file=${key}`;
+---
+
+<Base title="download · southsidedinero">
+    <main class="block-beat-thanks">
+        <section class="block-beat-window">
+            <header class="block-beat-window-bar">
+                <span>download.exe</span>
+                <a
+                    href="/"
+                    class="block-beat-window-x"
+                    aria-label="Close"
+                    >x</a
+                >
+            </header>
+            <div class="block-beat-thanks-body">
+                {
+                    paid && beat && licence ? (
+                        <>
+                            <p class="block-beat-thanks-line">
+                                {beat.title} · {beat.tempo} bpm · <b>{licence.name}</b> · {euro(total)}
+                            </p>
+                            <div class="block-beat-thanks-progress">
+                                <span class="block-beat-thanks-progress-label">{downloads.length} files ready</span>
+                                <span
+                                    class="block-beat-thanks-progress-bar"
+                                    aria-hidden="true"
+                                />
+                            </div>
+                            <ul class="block-beat-thanks-files">
+                                {downloads.map((d) => (
+                                    <li class="block-beat-thanks-file">
+                                        <span
+                                            class:list={['block-beat-thanks-icon', { 'is-main': d.main }]}
+                                            aria-hidden="true"
+                                        >
+                                            {d.ext}
+                                        </span>
+                                        <span class="block-beat-thanks-name">
+                                            <span>{d.name}</span>
+                                            <small>{d.meta}</small>
+                                        </span>
+                                        <a
+                                            class:list={['block-beat-thanks-get', { 'is-main': d.main }]}
+                                            href={href(d.key)}
+                                            download
+                                        >
+                                            download ↓
+                                        </a>
+                                    </li>
+                                ))}
+                            </ul>
+                            <p class="block-beat-thanks-credit">{CREDIT}</p>
+                        </>
+                    ) : (
+                        <>
+                            <p class="block-beat-thanks-line">
+                                <b>payment still processing.</b>
+                            </p>
+                            <p class="block-beat-thanks-note">
+                                Refresh this page in a minute. Paid but still nothing here? Mail <a href="mailto:amirdessouky@gmail.com">amirdessouky@gmail.com</a> and
+                                we'll sort it.
+                            </p>
+                        </>
+                    )
+                }
+                <a
+                    class="block-beat-thanks-back"
+                    href="/"
+                    >← back to the radio</a
+                >
+            </div>
+        </section>
+    </main>
+</Base>

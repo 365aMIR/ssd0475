@@ -1,73 +1,176 @@
-import fs from "node:fs";
-import path from "node:path";
+import fs from 'node:fs';
+import path from 'node:path';
+import { backendFetch, hasBackend } from './backend.server';
+import { LICENCES, type BeatFileKey, type LicenceKey } from './licences';
 
+/** What the radio needs per beat. Safe to send to the browser. */
 export interface Beat {
-  title: string;
-  tempo: number;
-  /** Raw filename, shown verbatim in the queue list. */
-  file: string;
-  mp3Url: string;
+    /** Admin id; empty for the local fallback beats, which can't be bought. */
+    id: string;
+    title: string;
+    tempo: number;
+    /** Shown verbatim in the queue list. */
+    file: string;
+    mp3Url: string;
+    /** Exclusive bought: stays on the radio with a SOLD tag. */
+    sold: boolean;
+    /** The licences on offer, with their price. Empty = not for sale. */
+    offers: { key: LicenceKey; price: number }[];
 }
 
-let cache: Beat[] | null = null;
+/** Server-side only: where the bought files are, for the download route. */
+export interface BeatFile {
+    filename: string;
+    filesize: number;
+}
+export interface BeatWithFiles extends Beat {
+    files: Partial<Record<BeatFileKey, BeatFile>>;
+}
+
+interface PayloadFile {
+    url?: string | null;
+    filename?: string | null;
+    filesize?: number | null;
+}
+interface PayloadBeat {
+    id: string;
+    title: string;
+    tempo: number;
+    sold?: boolean | null;
+    preview?: PayloadFile | string | null;
+    mp3?: PayloadFile | string | null;
+    wav?: PayloadFile | string | null;
+    extra?: PayloadFile | string | null;
+}
+type Prices = Record<LicenceKey, number>;
+
+const DEFAULT_PRICES: Prices = { mp3: 25, wav: 45, exclusive: 250 };
+
+const asFile = (f: PayloadFile | string | null | undefined): BeatFile | undefined =>
+    typeof f === 'object' && f?.filename ? { filename: f.filename, filesize: f.filesize ?? 0 } : undefined;
+
+const backendBase = () => process.env.BACKEND_ENDPOINT?.replace(/\/$/, '') || '';
+
+function toBeat(doc: PayloadBeat, prices: Prices): BeatWithFiles {
+    const files: BeatWithFiles['files'] = {};
+    for (const key of ['mp3', 'wav', 'extra'] as const) {
+        const file = asFile(doc[key]);
+        if (file) files[key] = file;
+    }
+    const sold = Boolean(doc.sold);
+    const preview = typeof doc.preview === 'object' ? doc.preview : null;
+    // On Bunny the preview's url is its CDN link; without Bunny (local dev)
+    // it's a path on the admin.
+    const url = preview?.url ?? '';
+    return {
+        id: String(doc.id),
+        title: doc.title,
+        tempo: doc.tempo,
+        file: `${doc.title} _ @su00ki ${doc.tempo}.mp3`,
+        mp3Url: url.startsWith('/') ? `${backendBase()}${url}` : url,
+        sold,
+        offers: sold ? [] : LICENCES.filter((l) => files[l.needs]).map((l) => ({ key: l.key, price: prices[l.key] })),
+        files,
+    };
+}
+
+async function loadPrices(): Promise<Prices> {
+    const res = await backendFetch('/api/globals/shop-settings');
+    if (!res.ok) throw new Error(`Backend answered ${res.status} for the settings`);
+    const p = ((await res.json()) as { beatPrices?: Partial<Record<'mp3Lease' | 'wavLease' | 'exclusive', number | null>> }).beatPrices ?? {};
+    return {
+        mp3: p.mp3Lease ?? DEFAULT_PRICES.mp3,
+        wav: p.wavLease ?? DEFAULT_PRICES.wav,
+        exclusive: p.exclusive ?? DEFAULT_PRICES.exclusive,
+    };
+}
+
+async function loadBeats(): Promise<BeatWithFiles[]> {
+    const [res, prices] = await Promise.all([backendFetch('/api/beats?where[hidden][not_equals]=true&depth=1&sort=order&limit=100'), loadPrices()]);
+    if (!res.ok) throw new Error(`Backend answered ${res.status} for the beats (403 = wrong BACKEND_API_KEY)`);
+    return ((await res.json()).docs as PayloadBeat[]).map((doc) => toBeat(doc, prices));
+}
+
+/** One beat with its files, also a hidden or sold one (for its buyer's downloads). Null when unknown. */
+export async function getBeatForSale(id: string): Promise<BeatWithFiles | null> {
+    if (!hasBackend() || !/^[a-zA-Z0-9_-]+$/.test(id)) return null;
+    const [res, prices] = await Promise.all([backendFetch(`/api/beats/${id}?depth=1`), loadPrices()]);
+    if (!res.ok) return null;
+    return toBeat((await res.json()) as PayloadBeat, prices);
+}
+
+const strip = ({ files: _files, ...beat }: BeatWithFiles): Beat => beat;
+
+// Same few seconds of cache as the catalogue (backend.server.ts).
+let cache: { at: number; data: Beat[] } | null = null;
+const CACHE_MS = 10_000;
+
+/**
+ * The radio's beats from the admin (Radio → Beats). Never throws: without
+ * the admin, or with no beats in it yet, the radio plays the mp3s in
+ * public/beats like before (not for sale).
+ */
+export async function getBeats(): Promise<Beat[]> {
+    if (!hasBackend()) return getLocalBeats();
+    if (cache && Date.now() - cache.at < CACHE_MS) return cache.data;
+    try {
+        const data = (await loadBeats()).map(strip);
+        cache = { at: Date.now(), data };
+        return data.length ? data : getLocalBeats();
+    } catch (error) {
+        console.error('[shop] could not load the beats from the admin:', error);
+        return cache?.data.length ? cache.data : getLocalBeats();
+    }
+}
+
+/* ---------- Fallback: the mp3s in public/beats ---------- */
+
+let localCache: Beat[] | null = null;
 
 /**
  * Where the mp3s live depends on how we are running: `astro dev` and
  * `astro preview` serve them straight out of public/, but a built server has
  * had public/ folded into the client output and public/ itself is not shipped.
  */
-const BEAT_DIRS = [
-  path.join(process.cwd(), "dist", "client", "beats"),
-  path.join(process.cwd(), "client", "beats"),
-  path.join(process.cwd(), "public", "beats"),
-];
-
-function findBeatsDir(): string | null {
-  for (const dir of BEAT_DIRS) {
-    if (fs.existsSync(dir)) return dir;
-  }
-  return null;
-}
+const BEAT_DIRS = [path.join(process.cwd(), 'dist', 'client', 'beats'), path.join(process.cwd(), 'client', 'beats'), path.join(process.cwd(), 'public', 'beats')];
 
 /**
  * Reads the beats directory and pulls title + tempo out of the filenames,
  * which look like "GLORIFIED _ @su00ki 140.mp3": everything before the @ is
  * the title, the trailing number is the tempo.
  */
-export function getBeats(): Beat[] {
-  if (cache) return cache;
+export function getLocalBeats(): Beat[] {
+    if (localCache) return localCache;
 
-  const beatsDir = findBeatsDir();
-  if (!beatsDir) {
-    console.error(`No beats directory found; looked in: ${BEAT_DIRS.join(", ")}`);
-    return [];
-  }
+    const beatsDir = BEAT_DIRS.find((dir) => fs.existsSync(dir));
+    if (!beatsDir) return [];
 
-  try {
-    cache = fs
-      .readdirSync(beatsDir)
-      .filter((file) => file.toLowerCase().endsWith(".mp3"))
-      .map((file) => {
-        const name = file.replace(/\.mp3$/i, "");
-        const parts = name.split(" ");
+    try {
+        const beats: Beat[] = fs
+            .readdirSync(beatsDir)
+            .filter((file: string) => file.toLowerCase().endsWith('.mp3'))
+            .map((file: string) => {
+                const name = file.replace(/\.mp3$/i, '');
+                const parts = name.split(' ');
 
-        const parsed = parseInt(parts[parts.length - 1], 10);
-        const tempo = Number.isNaN(parsed) ? 0 : parsed;
+                const parsed = parseInt(parts[parts.length - 1], 10);
+                const tempo = Number.isNaN(parsed) ? 0 : parsed;
 
-        let title = name;
-        if (name.includes("@")) {
-          title = name.split("@")[0].replace(/_/g, "").trim();
-        }
+                let title = name;
+                if (name.includes('@')) {
+                    title = name.split('@')[0].replace(/_/g, '').trim();
+                }
 
-        // encodeURI, not encodeURIComponent: the dev server matches the path
-        // segment as the browser sends it, and over-encoding "@" 404s.
-        const href = encodeURI(file).replace(/#/g, "%23").replace(/\?/g, "%3F");
+                // encodeURI, not encodeURIComponent: the dev server matches the path
+                // segment as the browser sends it, and over-encoding "@" 404s.
+                const href = encodeURI(file).replace(/#/g, '%23').replace(/\?/g, '%3F');
 
-        return { title, tempo, file, mp3Url: `/beats/${href}` };
-      });
-    return cache;
-  } catch (error) {
-    console.error(`Error reading beats directory ${beatsDir}:`, error);
-    return [];
-  }
+                return { id: '', title, tempo, file, mp3Url: `/beats/${href}`, sold: false, offers: [] };
+            });
+        localCache = beats;
+        return beats;
+    } catch (error) {
+        console.error(`Error reading beats directory ${beatsDir}:`, error);
+        return [];
+    }
 }

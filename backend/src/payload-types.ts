@@ -70,6 +70,9 @@ export interface Config {
     products: Product;
     orders: Order;
     subscribers: Subscriber;
+    beats: Beat;
+    'beat-previews': BeatPreview;
+    'beat-files': BeatFile;
     media: Media;
     users: User;
     'payload-kv': PayloadKv;
@@ -82,6 +85,9 @@ export interface Config {
     products: ProductsSelect<false> | ProductsSelect<true>;
     orders: OrdersSelect<false> | OrdersSelect<true>;
     subscribers: SubscribersSelect<false> | SubscribersSelect<true>;
+    beats: BeatsSelect<false> | BeatsSelect<true>;
+    'beat-previews': BeatPreviewsSelect<false> | BeatPreviewsSelect<true>;
+    'beat-files': BeatFilesSelect<false> | BeatFilesSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
@@ -201,7 +207,9 @@ export interface Media {
  */
 export interface Order {
   id: string;
-  status: 'paid' | 'shipped' | 'cancelled';
+  status: 'paid' | 'shipped' | 'digital' | 'cancelled';
+  beat?: (string | null) | Beat;
+  licence?: ('mp3' | 'wav' | 'exclusive') | null;
   trackAndTrace?: string | null;
   name?: string | null;
   email?: string | null;
@@ -236,6 +244,76 @@ export interface Order {
   stripePaymentIntent?: string | null;
   updatedAt: string;
   createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "beats".
+ */
+export interface Beat {
+  id: string;
+  /**
+   * Zoals op de kaart, bijv. ROJO
+   */
+  title: string;
+  tempo: number;
+  /**
+   * Laag eerst in de radio.
+   */
+  order?: number | null;
+  /**
+   * Openbaar: iedereen kan deze afspelen en dus ook opslaan. Wil je dat niet, upload dan een kortere of lagere-kwaliteit versie.
+   */
+  preview: string | BeatPreview;
+  mp3?: (string | null) | BeatFile;
+  wav?: (string | null) | BeatFile;
+  /**
+   * Optioneel. Alleen een exclusive koper kan dit downloaden.
+   */
+  extra?: (string | null) | BeatFile;
+  /**
+   * Gaat vanzelf aan na een exclusive. Blijft in de radio met SOLD, niet meer te koop.
+   */
+  sold?: boolean | null;
+  soldTo?: string | null;
+  hidden?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "beat-previews".
+ */
+export interface BeatPreview {
+  id: string;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  focalX?: number | null;
+  focalY?: number | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "beat-files".
+ */
+export interface BeatFile {
+  id: string;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  focalX?: number | null;
+  focalY?: number | null;
 }
 /**
  * Mailadressen van het inlogscherm. Wil iemand eraf: open de inschrijving en verwijder hem.
@@ -314,6 +392,18 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'subscribers';
         value: string | Subscriber;
+      } | null)
+    | ({
+        relationTo: 'beats';
+        value: string | Beat;
+      } | null)
+    | ({
+        relationTo: 'beat-previews';
+        value: string | BeatPreview;
+      } | null)
+    | ({
+        relationTo: 'beat-files';
+        value: string | BeatFile;
       } | null)
     | ({
         relationTo: 'media';
@@ -396,6 +486,8 @@ export interface ProductsSelect<T extends boolean = true> {
  */
 export interface OrdersSelect<T extends boolean = true> {
   status?: T;
+  beat?: T;
+  licence?: T;
   trackAndTrace?: T;
   name?: T;
   email?: T;
@@ -421,9 +513,9 @@ export interface OrdersSelect<T extends boolean = true> {
       };
   shippingMethod?: T;
   shippingCost?: T;
+  total?: T;
   discountCode?: T;
   discount?: T;
-  total?: T;
   notes?: T;
   stripeSessionId?: T;
   stripePaymentIntent?: T;
@@ -438,6 +530,58 @@ export interface SubscribersSelect<T extends boolean = true> {
   email?: T;
   updatedAt?: T;
   createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "beats_select".
+ */
+export interface BeatsSelect<T extends boolean = true> {
+  title?: T;
+  tempo?: T;
+  order?: T;
+  preview?: T;
+  mp3?: T;
+  wav?: T;
+  extra?: T;
+  sold?: T;
+  soldTo?: T;
+  hidden?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "beat-previews_select".
+ */
+export interface BeatPreviewsSelect<T extends boolean = true> {
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
+  focalX?: T;
+  focalY?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "beat-files_select".
+ */
+export interface BeatFilesSelect<T extends boolean = true> {
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
+  focalX?: T;
+  focalY?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -534,6 +678,14 @@ export interface ShopSetting {
    * Aan: bezoekers zien het inlogscherm en alleen wie het wachtwoord heeft ziet de producten. Uit: de drop is live en iedereen ziet de shop. De shop neemt het binnen 10 seconden over.
    */
   siteLocked?: boolean | null;
+  /**
+   * Voor elke beat in de radio hetzelfde.
+   */
+  beatPrices: {
+    mp3Lease: number;
+    wavLease: number;
+    exclusive: number;
+  };
   shippingZones?:
     | {
         name: string;
@@ -627,7 +779,7 @@ export interface SiteContent {
      */
     kvk?: string | null;
     /**
-     * Leeg = Algemene voorwaarden en Privacy (nog zonder pagina).
+     * Leeg = Privacy policy (/privacy) en Return policy (/returns).
      */
     links?:
       | {
@@ -655,6 +807,13 @@ export interface SiteContent {
  */
 export interface ShopSettingsSelect<T extends boolean = true> {
   siteLocked?: T;
+  beatPrices?:
+    | T
+    | {
+        mp3Lease?: T;
+        wavLease?: T;
+        exclusive?: T;
+      };
   shippingZones?:
     | T
     | {

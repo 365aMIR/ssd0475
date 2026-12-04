@@ -2,6 +2,7 @@
 import { mongooseAdapter } from '@payloadcms/db-mongodb';
 import { lexicalEditor } from '@payloadcms/richtext-lexical';
 import { s3Storage } from '@payloadcms/storage-s3';
+import { cloudStoragePlugin } from '@payloadcms/plugin-cloud-storage';
 import path from 'path';
 import { buildConfig } from 'payload';
 import { fileURLToPath } from 'url';
@@ -12,9 +13,12 @@ import { Media } from './collections/Media';
 import { Products } from './collections/Products';
 import { Orders } from './collections/Orders';
 import { Subscribers } from './collections/Subscribers';
+import { Beats } from './collections/Beats';
+import { BeatFiles, BeatPreviews } from './collections/BeatFiles';
 import { ShopSettings } from './globals/ShopSettings';
 import { SiteContent } from './globals/SiteContent';
 import { stripeWebhook } from './stripe/webhook';
+import { bunnyAdapter } from './storage/bunny';
 
 const filename = fileURLToPath(import.meta.url);
 const dirname = path.dirname(filename);
@@ -22,6 +26,10 @@ const dirname = path.dirname(filename);
 // Same setup as flipmerktop's backend: MongoDB, photos in the Seaweed bucket.
 // Without SEAWEED_BUCKET_NAME (local dev) uploads stay on disk in ./media.
 const useS3 = Boolean(process.env.SEAWEED_BUCKET_NAME);
+
+// The beats live on Bunny (storage/bunny.ts). Without the Bunny keys (local
+// dev) they stay on disk in ./media/beat-*.
+const useBunny = Boolean(process.env.BUNNY_BEATS_KEY && process.env.BUNNY_PREVIEW_KEY);
 
 export default buildConfig({
     admin: {
@@ -50,7 +58,7 @@ export default buildConfig({
         },
     },
 
-    collections: [Products, Orders, Subscribers, Media, Users],
+    collections: [Products, Orders, Subscribers, Beats, BeatPreviews, BeatFiles, Media, Users],
 
     globals: [ShopSettings, SiteContent],
 
@@ -75,6 +83,28 @@ export default buildConfig({
     },
 
     plugins: [
+        cloudStoragePlugin({
+            enabled: useBunny,
+            collections: {
+                'beat-previews': {
+                    adapter: bunnyAdapter({
+                        zone: process.env.BUNNY_PREVIEW_ZONE || 'ssd-previews',
+                        key: process.env.BUNNY_PREVIEW_KEY || '',
+                        publicUrl: process.env.BUNNY_PREVIEW_URL || '',
+                    }),
+                    disableLocalStorage: true,
+                    // Links go straight to Bunny's CDN, not through this admin.
+                    disablePayloadAccessControl: true,
+                },
+                'beat-files': {
+                    adapter: bunnyAdapter({
+                        zone: process.env.BUNNY_BEATS_ZONE || 'ssd-beats',
+                        key: process.env.BUNNY_BEATS_KEY || '',
+                    }),
+                    disableLocalStorage: true,
+                },
+            },
+        }),
         s3Storage({
             enabled: useS3,
             collections: {

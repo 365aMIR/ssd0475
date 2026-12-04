@@ -5,9 +5,14 @@ interface Props {
   mp3Url: string;
   isFirst: boolean;
   index: number;
+  /** Admin id of the beat; with `buyable` it gets a buy button. */
+  beatId?: string;
+  buyable?: boolean;
+  /** Exclusive bought: faded, with a SOLD tag, no buy button. */
+  sold?: boolean;
 }
 
-const { title, tempo, mp3Url, isFirst, index } = Astro.props;
+const { title, tempo, mp3Url, isFirst, index, beatId = '', buyable = false, sold = false } = Astro.props;
 
 // Four mascots dealt out in deck order and cycling: card 1 gets br 1, card 5
 // gets br 1 again. Keyed to the track's own index, so a card keeps its dog as
@@ -22,8 +27,18 @@ const mascot = MASCOTS[index % MASCOTS.length];
 const mascotUrl = encodeURI(`/img/${mascot.file}`);
 ---
 
-<div class="radio-card" data-index={index} data-playing={isFirst ? '' : undefined}>
+<div class="radio-card" data-index={index} data-playing={isFirst ? '' : undefined} data-sold={sold ? '' : undefined}>
   <div class="radio-card-tophalf">
+    {sold && (
+      <div class="radio-card-sold" aria-label="sold">
+        <span class="radio-card-sold-tag">
+          <span class="radio-card-sold-hole"></span>
+          <span class="radio-card-sold-word">SOLD</span>
+          <span class="radio-card-sold-small">exclusive</span>
+          <span class="radio-card-sold-sign">su00ki</span>
+        </span>
+      </div>
+    )}
     <img
       src="/img/loudspeaker_rays-1_256.png"
       width="48"
@@ -52,7 +67,12 @@ const mascotUrl = encodeURI(`/img/${mascot.file}`);
     </div>
     <div class="radio-card-bottomhalf-info">
       <p class="radio-card-bottomhalf-info-col">
-        <span>{title}</span>
+        <span class="radio-card-title">
+          <span class="radio-card-title-text">{title}</span>
+          {buyable && (
+            <button type="button" class="radio-buy" data-beat-buy={beatId} aria-label={`buy ${title}`}>buy →</button>
+          )}
+        </span>
         <span class="label">title</span>
       </p>
       <p class="radio-card-bottomhalf-info-col radio-card-bottomhalf-info-col--right">
@@ -219,6 +239,95 @@ const mascotUrl = encodeURI(`/img/${mascot.file}`);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* The title shares its line with the small buy button. */
+  .radio-card-bottomhalf-info-col .radio-card-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    overflow: visible;
+  }
+  .radio-card-title-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
+
+  /* Exclusive sold: the card fades and a SOLD tag hangs off its top edge. */
+  .radio-card[data-sold] {
+    background-color: #7FB9D6;
+  }
+  .radio-card[data-sold] .radio-card-bottomhalf {
+    border-top-color: #9BD9A6;
+  }
+  .radio-card-sold {
+    position: absolute;
+    top: -2px;
+    left: 26px;
+    z-index: 6;
+    width: 2px;
+    height: 30px;
+    background: #000300;
+    transform: rotate(7deg);
+    transform-origin: top center;
+    pointer-events: none;
+  }
+  /* House-shaped tag: a black copy behind a paper one, 2px smaller, makes the
+     outline that clip-path would otherwise cut off. */
+  .radio-card-sold-tag {
+    position: absolute;
+    top: 20px;
+    left: -33px;
+    width: 68px;
+    height: 94px;
+    background: #000300;
+    clip-path: polygon(50% 0, 100% 22%, 100% 100%, 0 100%, 0 22%);
+  }
+  .radio-card-sold-tag::before {
+    content: '';
+    position: absolute;
+    inset: 2px;
+    background: #FFFDF6;
+    clip-path: polygon(50% 0, 100% 22%, 100% 100%, 0 100%, 0 22%);
+  }
+  .radio-card-sold-tag > span {
+    position: absolute;
+    left: 0;
+    right: 0;
+    text-align: center;
+    color: #000300;
+  }
+  .radio-card-sold-hole {
+    top: 9px;
+    width: 8px;
+    height: 8px;
+    margin: 0 auto;
+    border: 2px solid #000300;
+    border-radius: 50%;
+    background: #7FB9D6;
+  }
+  .radio-card-sold-word {
+    top: 30px;
+    font-family: "Tiny5", sans-serif;
+    font-size: 19px;
+    line-height: 1;
+    color: #C8102E !important;
+  }
+  .radio-card-sold-small {
+    top: 52px;
+    font-family: "Space Mono", monospace;
+    font-size: 9px;
+  }
+  .radio-card-sold-sign {
+    top: 70px;
+    margin: 0 12px;
+    padding-top: 3px;
+    border-top: 1px dashed #000300;
+    font-family: "Tiny5", sans-serif;
+    font-size: 9px;
+  }
+
   .radio-card-bottomhalf-info-col .label {
     font-family: "Taviraj", serif;
     font-size: 15px;
