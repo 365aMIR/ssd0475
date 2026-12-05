@@ -102,10 +102,12 @@ export interface Config {
   globals: {
     'shop-settings': ShopSetting;
     'site-content': SiteContent;
+    vault: Vault;
   };
   globalsSelect: {
     'shop-settings': ShopSettingsSelect<false> | ShopSettingsSelect<true>;
     'site-content': SiteContentSelect<false> | SiteContentSelect<true>;
+    vault: VaultSelect<false> | VaultSelect<true>;
   };
   locale: null;
   widgets: {
@@ -689,6 +691,17 @@ export interface ShopSetting {
    */
   siteLocked?: boolean | null;
   /**
+   * De keuzes onder "bpm ▼" in de radio, in deze volgorde. Van en tot tellen allebei mee; laat er één leeg voor "en lager" of "en hoger". Voor één tempo vul je bij allebei hetzelfde in. Keuzes zonder beats worden niet getoond.
+   */
+  bpmFilters?:
+    | {
+        label: string;
+        min?: number | null;
+        max?: number | null;
+        id?: string | null;
+      }[]
+    | null;
+  /**
    * Voor elke beat in de radio hetzelfde.
    */
   beatPrices: {
@@ -720,7 +733,7 @@ export interface SiteContent {
   id: string;
   header?: {
     /**
-     * Eén onderdeel per regel; ertussen komt een ✦.
+     * Eén onderdeel per regel; ertussen komt een +.
      */
     ticker?: string | null;
     /**
@@ -813,10 +826,41 @@ export interface SiteContent {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "vault".
+ */
+export interface Vault {
+  id: string;
+  title?: string | null;
+  /**
+   * Optioneel. Leeg = geen tekst.
+   */
+  note?: string | null;
+  /**
+   * Speelt in de kluis na de juiste code. Leeg = geen speler.
+   */
+  song?: (string | null) | BeatFile;
+  songName?: string | null;
+  /**
+   * Het gele labeltje. Leeg = geen label.
+   */
+  songTag?: string | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "shop-settings_select".
  */
 export interface ShopSettingsSelect<T extends boolean = true> {
   siteLocked?: T;
+  bpmFilters?:
+    | T
+    | {
+        label?: T;
+        min?: T;
+        max?: T;
+        id?: T;
+      };
   beatPrices?:
     | T
     | {
@@ -916,6 +960,20 @@ export interface SiteContentSelect<T extends boolean = true> {
         pendingTitle?: T;
         pendingText?: T;
       };
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "vault_select".
+ */
+export interface VaultSelect<T extends boolean = true> {
+  title?: T;
+  note?: T;
+  song?: T;
+  songName?: T;
+  songTag?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

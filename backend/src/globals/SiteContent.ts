@@ -42,7 +42,7 @@ export const SiteContent: GlobalConfig = {
                     label: 'Header',
                     description: 'De rode balk met lopende tekst en het bonnetje rechts in de header.',
                     fields: [
-                        textarea('ticker', 'Lopende tekst', "drop_001 nu live\nrojo hoodie\nangelo hoodie\nmama's tuin uit nu\n0475 roermond\nnulnanul", 'Eén onderdeel per regel; ertussen komt een ✦.'),
+                        textarea('ticker', 'Lopende tekst', "drop_001 nu live\nrojo hoodie\nangelo hoodie\nmama's tuin uit nu\n0475 roermond\nnulnanul", 'Eén onderdeel per regel; ertussen komt een +.'),
                         {
                             type: 'row',
                             fields: [text('bonLabel', 'Bovenste regel van het bonnetje', 'BON #', 'Het aantal items komt er rechts naast.', '50%'), text('bonButton', 'Onderste regel van het bonnetje', 'bekijk bon', 'Opent het mandje.', '50%')],

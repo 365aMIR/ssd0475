@@ -14,13 +14,13 @@ import Showcase from '../components/Showcase.astro';
 import { getCatalog } from '../lib/backend.server';
 import { getContent, paragraphs } from '../lib/content.server';
 import { ep } from '../data/ep';
-import { getBeats } from '../lib/beats';
+import { getRadio } from '../lib/beats';
 
 // Server-rendered like libre-dash. The radio's beats come from the admin
 // (Radio → Beats), or from public/beats without one (lib/beats.ts).
 export const prerender = false;
 
-const radioCards = await getBeats();
+const { beats: radioCards, bpmFilters } = await getRadio();
 
 // Lockout before a drop (lib/lock.server.ts, set per request in middleware.ts):
 // visitors who haven't logged in get only the desktop with the login dialog.
@@ -210,7 +210,7 @@ const fileName = (name: string) => name.toLowerCase().replace(/\s+/g, '_') + '.j
                             width={460}
                             open={!locked}
                         >
-                            <Radio radioCards={radioCards} />
+                            <Radio radioCards={radioCards} bpmFilters={bpmFilters} />
                         </Window>
 
                         {

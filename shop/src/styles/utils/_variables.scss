@@ -7,6 +7,10 @@
 @import url('https://fonts.googleapis.com/css2?family=Geostar+Fill&display=swap');
 
 $ojuju: 'Ojuju', sans-serif;
+// Our own, drawn after the logo (public/fonts, @font-face in layout/_general).
+// Use it with the .ssd-logo class (layout/_general). Letters only: digits and
+// punctuation fall back to Ojuju.
+$ssd-tall: 'FontosCrude SSD Tall', 'Ojuju', sans-serif;
 $tiny5: 'Tiny5', sans-serif;
 $taviraj: 'Taviraj', serif;
 $space-mono: 'Space Mono', monospace;
@@ -24,6 +28,7 @@ $blue: #02a9ea;
 $skyblue: #8fd3f4;
 $navy: #0a5fb4;
 $green: #00ff2f;
+$pastelgreen: #75ff8f;
 $yellow: #f5ee5a;
 $grey: #d9d9d9;
 $midgrey: #bdbdbd;

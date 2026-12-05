@@ -1,26 +1,27 @@
 ---
 import RadioCard from "./RadioCard.astro";
-import type { Beat } from "../lib/beats";
+import type { Beat, BpmFilter } from "../lib/beats";
 
 interface Props {
   radioCards: Beat[];
+  /** The choices under "bpm ▼" (admin: Shop instellingen → Radio: bpm-filter). */
+  bpmFilters: BpmFilter[];
 }
 
-const { radioCards } = Astro.props;
+const { radioCards, bpmFilters } = Astro.props;
 
-// The filters next to play/stop: bpm in ranges (exact tempos would mostly
-// match one beat each) and the years that have beats. Each choice shows how
-// many beats it holds. The ranges are matched again in the script below.
-const BPM_RANGES = [
-  { value: "lt130", label: "<130", min: 0, max: 129 },
-  { value: "130-149", label: "130–149", min: 130, max: 149 },
-  { value: "150plus", label: "150+", min: 150, max: Infinity },
-];
-const bpmOptions = BPM_RANGES.map((r) => ({
-  value: r.value,
-  label: r.label,
-  count: radioCards.filter((c) => c.tempo >= r.min && c.tempo <= r.max).length,
-})).filter((o) => o.count > 0);
+// The filters next to play/stop: the bpm choices from the admin and the
+// years that have beats. Each choice shows how many beats it holds and hides
+// when it holds none. A bpm choice's value is "min-max" (either side may be
+// empty), which the script below matches the cards' tempo against.
+const inRange = (tempo: number, f: BpmFilter) => (f.min == null || tempo >= f.min) && (f.max == null || tempo <= f.max);
+const bpmOptions = bpmFilters
+  .map((f) => ({
+    value: `${f.min ?? ""}-${f.max ?? ""}`,
+    label: f.label,
+    count: radioCards.filter((c) => inRange(c.tempo, f)).length,
+  }))
+  .filter((o) => o.count > 0);
 const years = [...new Set(radioCards.flatMap((c) => (c.year ? [c.year] : [])))].sort((a, b) => b - a);
 const yearOptions = years.map((y) => ({
   value: String(y),
@@ -35,10 +36,6 @@ const filters = [
 ---
 
 <section class="radio">
-  <!-- Title and deck travel together: clicking the title lifts this block out
-       of the window and onto the desktop. The play button and the queue below
-       stay behind. Laid out by .radio's own flex order, so the title still
-       reads as a head row next to the button while it is docked. -->
   <div class="radio-stage" id="radio-stage">
     <h1
       class="radio-head-title"
@@ -70,6 +67,13 @@ const filters = [
         </div>
       )
     }
+  </div>
+
+  <!-- Only shown while the cards are out on the desktop (ejected): the deck
+       isn't in the window then, so these take its place for skipping. -->
+  <div class="radio-nav">
+    <button type="button" class="radio-nav-button" id="radio-prev" aria-label="previous track">prev</button>
+    <button type="button" class="radio-nav-button" id="radio-next" aria-label="next track">next</button>
   </div>
 
   {
@@ -204,6 +208,7 @@ const filters = [
       if (out) desktop.appendChild(stage);
       else home.prepend(stage);
       stage.toggleAttribute("data-ejected", out);
+      home.toggleAttribute("data-ejected", out);
       eject.setAttribute("aria-pressed", String(out));
       eject.title = out ? "jump back in" : "jump out";
       try {
@@ -398,6 +403,36 @@ const filters = [
 
     // Jump straight to a track: rotate cards to the back until the requested
     // one is in front — the same move playNextTrack() makes, just repeated.
+    // prev / next (shown while ejected): one step through the deck, staying
+    // inside the filter, and play from there.
+    function step(direction: 1 | -1) {
+      if (!deck || !cards().length) return;
+      audios().forEach((audio) => {
+        audio.pause();
+        audio.currentTime = 0;
+      });
+      clearInterval(countdownInterval);
+
+      if (direction === 1) {
+        deck.appendChild(cards()[0]);
+        frontVisible();
+      } else {
+        let deckCards = cards();
+        for (let i = 0; i < deckCards.length; i++) {
+          deck.prepend(deckCards[deckCards.length - 1]);
+          deckCards = cards();
+          if (!deckCards[0].hidden) break;
+        }
+      }
+
+      updatePlayerStatus();
+      audios()[0]
+        .play()
+        .catch((error: unknown) => console.error("Error stepping track:", error));
+    }
+    document.getElementById("radio-prev")?.addEventListener("click", () => step(-1));
+    document.getElementById("radio-next")?.addEventListener("click", () => step(1));
+
     function skipTo(targetIndex: number) {
       if (!deck) return;
       const target = String(targetIndex);
@@ -459,19 +494,18 @@ const filters = [
     }
 
     /* ---------- Filters (bpm, year) ---------- */
-    // Same ranges as the frontmatter. Cards that don't match are hidden and
-    // skipped; the radio keeps playing inside the selection.
-    const RANGES: Record<string, [number, number]> = {
-      lt130: [0, 129],
-      "130-149": [130, 149],
-      "150plus": [150, Infinity],
-    };
+    // A bpm choice is "min-max" from the frontmatter, either side possibly
+    // empty. Cards that don't match are hidden and skipped; the radio keeps
+    // playing inside the selection.
     const chosen: Record<string, string> = { bpm: "", year: "" };
 
     const matches = (card: HTMLElement) => {
-      const range = RANGES[chosen.bpm];
       const tempo = Number(card.dataset.tempo);
-      if (range && !(tempo >= range[0] && tempo <= range[1])) return false;
+      if (chosen.bpm) {
+        const [min, max] = chosen.bpm.split("-");
+        if (min && tempo < Number(min)) return false;
+        if (max && tempo > Number(max)) return false;
+      }
       if (chosen.year && card.dataset.year !== chosen.year) return false;
       return true;
     };
@@ -585,8 +619,9 @@ const filters = [
 <style>
   /* Order rather than nesting, so the title can leave for the desktop without
      taking the play button with it. Line one is title + button; the deck and
-     the queue each take a full line below. With the title gone the button is
-     left on its own at the start of the line, which is where it should be. */
+     the queue each take a full line below. With the title gone (ejected) the
+     filters and play button keep to the right edge, so the filter lists open
+     inside the window. */
   .radio {
     color: #000300;
     display: flex;
@@ -607,13 +642,26 @@ const filters = [
     order: 1;
     flex: 1 1 auto;
   }
+  .radio-nav {
+    order: 2;
+    display: none;
+    gap: 6px;
+  }
+  .radio[data-ejected] .radio-nav {
+    display: flex;
+  }
   .radio-filters {
     order: 2;
     flex: none;
+    margin-left: auto;
   }
   .radio-head-toggle {
     order: 3;
     flex: none;
+    margin-left: auto;
+  }
+  .radio-filters ~ .radio-head-toggle {
+    margin-left: 0;
   }
   .radio-filter-count {
     order: 4;
@@ -752,7 +800,8 @@ const filters = [
   }
 
   /* Same affordance as the window's sizer buttons. */
-  .radio-head-toggle {
+  .radio-head-toggle,
+  .radio-nav-button {
     font-family: "Tiny5", sans-serif;
     font-size: 16px;
     line-height: 1;
@@ -764,8 +813,13 @@ const filters = [
     cursor: crosshair;
     flex: none;
   }
-  .radio-head-toggle:hover {
+  .radio-head-toggle:hover,
+  .radio-nav-button:hover {
     background-color: #00ff2f;
+  }
+  .radio-nav-button:active {
+    border-bottom-width: 2px;
+    transform: translateY(2px);
   }
   .radio-head-toggle[aria-pressed="true"] {
     background-color: #000300;

@@ -27,6 +27,29 @@ html {
     }
 }
 
+@font-face {
+    font-family: 'FontosCrude SSD Tall';
+    src:
+        url('/fonts/FontosCrude-SSD-Tall.woff2?v=2') format('woff2'),
+        url('/fonts/FontosCrude-SSD-Tall.ttf?v=2') format('truetype');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+}
+
+// Our logo font. Made for big sizes (from ±40px); regular only, so never let
+// the browser fake a bold or italic: in these narrow letters that fills the
+// holes of the o and the e.
+.ssd-logo {
+    font-family: $ssd-tall;
+    font-weight: 400;
+    font-synthesis: none;
+    letter-spacing: 0;
+    text-transform: none;
+    line-height: 1;
+    -webkit-font-smoothing: antialiased;
+}
+
 // The pink transparency checkerboard from the radio site, same 48px tile.
 body {
     margin: 0;

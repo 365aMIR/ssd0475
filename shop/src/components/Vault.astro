@@ -104,14 +104,67 @@
             tick();
         };
 
-        const open = (vault: { title: string; note: string; items: { label: string; href: string }[] }) => {
-            const title = document.createElement('h3');
-            title.className = 'block-vault-title';
-            title.textContent = vault.title;
-            const note = document.createElement('p');
-            note.className = 'block-vault-note';
-            note.textContent = vault.note;
-            inside.replaceChildren(title, note);
+        type Song = { name: string; tag: string; src: string };
+        const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text = '') => {
+            const node = document.createElement(tag);
+            node.className = className;
+            if (text) node.textContent = text;
+            return node;
+        };
+        const clock = (seconds: number) =>
+            Number.isFinite(seconds) ? `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}` : '-:--';
+
+        // The song behind the door: the same player as mama's tuin (EP),
+        // one blue track row with its label, under the title box.
+        const player = (song: Song) => {
+            const wrap = el('div', 'block-vault-player');
+            const bar = el('div', 'block-ep-player');
+            const progress = el('div', 'block-ep-progress');
+            const fill = el('div', 'block-ep-progress-bar');
+            const time = el('span', 'block-ep-clock', '0:00');
+            progress.append(fill);
+            bar.append(progress, time);
+
+            const list = el('ul', 'block-ep-tracks');
+            const li = document.createElement('li');
+            const track = el('button', 'block-ep-track');
+            track.type = 'button';
+            track.setAttribute('aria-current', 'true');
+            track.setAttribute('aria-label', `Speel ${song.name}`);
+            const length = el('span', 'block-ep-time', '-:--');
+            track.append(el('span', 'block-ep-nr', '1'), el('span', 'block-ep-name', song.name));
+            if (song.tag) track.append(el('span', 'block-vault-tag', song.tag));
+            track.append(length);
+            li.append(track);
+            list.append(li);
+
+            const audio = new Audio();
+            audio.preload = 'metadata';
+            audio.src = song.src;
+            audio.addEventListener('loadedmetadata', () => (length.textContent = clock(audio.duration)));
+            audio.addEventListener('timeupdate', () => {
+                time.textContent = clock(audio.currentTime);
+                fill.style.width = audio.duration ? `${(audio.currentTime / audio.duration) * 100}%` : '0%';
+            });
+            const sync = () => track.classList.toggle('is-playing', !audio.paused);
+            audio.addEventListener('play', sync);
+            audio.addEventListener('pause', sync);
+            audio.addEventListener('ended', sync);
+            track.addEventListener('click', () => (audio.paused ? audio.play().catch(() => {}) : audio.pause()));
+            progress.addEventListener('click', (e) => {
+                if (!audio.duration) return;
+                const box = progress.getBoundingClientRect();
+                audio.currentTime = ((e.clientX - box.left) / box.width) * audio.duration;
+            });
+
+            wrap.append(bar, list);
+            return wrap;
+        };
+
+        const open = (vault: { title: string; note: string; items: { label: string; href: string }[]; song?: Song | null }) => {
+            const title = el('h3', 'block-vault-title', vault.title);
+            inside.replaceChildren(title);
+            if (vault.note) inside.append(el('p', 'block-vault-note', vault.note));
             if (vault.items.length) {
                 const list = document.createElement('div');
                 list.className = 'block-vault-items';
@@ -124,6 +177,7 @@
                 inside.append(list);
             }
             inside.hidden = false;
+            if (vault.song) inside.after(player(vault.song));
             root.querySelector<HTMLElement>('.block-vault-door')!.hidden = true;
         };
 

@@ -134,8 +134,8 @@ const { id, title, x, y, width = 380, open = true, dock = true } = Astro.props;
   /* Resize handle: two hatch marks in the corner, in the house black. */
   .win-grip {
     position: absolute;
-    right: 0;
-    bottom: 0;
+    right: -1px;
+    bottom: -1px;
     width: 16px;
     height: 16px;
     cursor: nwse-resize;

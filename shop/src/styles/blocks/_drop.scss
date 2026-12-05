@@ -23,6 +23,7 @@
         padding: 8px;
         background-color: $white;
         border: 2px solid $black;
+        min-width: 0;
         cursor: crosshair;
         text-align: left;
         color: $blue;
@@ -39,12 +40,16 @@
             background-color: $white;
         }
 
+        // Long names wrap onto a second line, like icon labels in a Windows
+        // folder, instead of running past the tile (iOS Safari ignored the
+        // ellipsis inside a button).
         & span {
+            display: block;
+            max-width: 100%;
             font-family: $tiny5;
             font-size: 14px;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
+            line-height: 1.2;
+            overflow-wrap: anywhere;
         }
     }
 }

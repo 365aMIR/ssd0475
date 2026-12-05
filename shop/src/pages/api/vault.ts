@@ -32,5 +32,5 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
     }
 
     clearMisses(ip);
-    return json({ ok: true, vault: vaultContents });
+    return json({ ok: true, vault: await vaultContents() });
 };
