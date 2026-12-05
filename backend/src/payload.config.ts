@@ -14,6 +14,7 @@ import { Products } from './collections/Products';
 import { Orders } from './collections/Orders';
 import { Subscribers } from './collections/Subscribers';
 import { Vault } from './globals/Vault';
+import { LabFolders } from './collections/LabFolders';
 import { Beats } from './collections/Beats';
 import { BeatFiles, BeatPreviews } from './collections/BeatFiles';
 import { ShopSettings } from './globals/ShopSettings';
@@ -60,7 +61,7 @@ export default buildConfig({
         },
     },
 
-    collections: [Products, Orders, Subscribers, Beats, BeatPreviews, BeatFiles, Media, Users],
+    collections: [Products, Orders, Subscribers, Beats, BeatPreviews, BeatFiles, LabFolders, Media, Users],
 
     globals: [ShopSettings, SiteContent, Vault],
 

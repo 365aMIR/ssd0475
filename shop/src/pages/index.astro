@@ -11,6 +11,8 @@ import LogoCycle from '../components/LogoCycle.astro';
 import Vault from '../components/Vault.astro';
 import LoginDialog from '../components/LoginDialog.astro';
 import Showcase from '../components/Showcase.astro';
+import Lab from '../components/Lab.astro';
+import { getLab } from '../lib/lab.server';
 import { getCatalog } from '../lib/backend.server';
 import { getContent, paragraphs } from '../lib/content.server';
 import { ep } from '../data/ep';
@@ -34,6 +36,10 @@ const { products, zones } = locked ? { products: [], zones: [] } : await getCata
 // The texts per block, edited in the admin under Website → Teksten (lib/content.server.ts).
 const content = await getContent();
 const { hero, shop, drop, about, footer } = content;
+
+// The lab window: folders of products and photos (admin: Website → Lab mappen).
+// Until there are any, one folder named like the old drop window holds every product.
+const labFolders = locked ? [] : await getLab(products, drop.windowTitle);
 const epText = content.ep;
 
 // The running text above the header: one item per line in the admin. Repeated
@@ -42,22 +48,21 @@ const tickerItems = paragraphs(content.header.ticker);
 const tickerRun = Array.from({ length: Math.max(2, Math.ceil(12 / Math.max(1, tickerItems.length))) }, () => tickerItems).flat();
 
 const icons = [
-    { win: 'drop', label: drop.windowTitle },
+    { win: 'lab', label: 'lab' },
     { win: 'ep', label: epText.title, icon: ep.cover },
     { win: 'radio', label: 'radio', icon: '/img/cd_audio_cd-0_256.png' },
     { win: 'southsidedinero', label: 'southsidedinero', icon: '/img/shop/roermoney-0475.png' },
     { win: 'vault', label: 'kloesoe', icon: '/img/shop/vault.svg' },
-].filter((item) => !locked || item.win !== 'drop');
+].filter((item) => !locked || item.win !== 'lab');
 
 const quickNav = [
-    { label: drop.windowTitle, win: 'drop' },
+    { label: 'lab', win: 'lab' },
     { label: epText.title, win: 'ep' },
     { label: 'radio', win: 'radio' },
     { label: 'southsidedinero', win: 'southsidedinero' },
 ];
 
 const clipTrack = ep.tracks[ep.videoTrack];
-const fileName = (name: string) => name.toLowerCase().replace(/\s+/g, '_') + '.jpg';
 ---
 
 <Base title="southsidedinero">
@@ -217,34 +222,15 @@ const fileName = (name: string) => name.toLowerCase().replace(/\s+/g, '_') + '.j
                             !locked && (
                                 <>
                                     <Window
-                                        id="drop"
-                                        title={drop.windowTitle}
+                                        id="lab"
+                                        title="lab"
                                         width={520}
                                         open={false}
                                     >
-                                        <div class="block-drop">
-                                            <p class="block-drop-path">
-                                                <>
-                                                    <span>{products.length} items</span>
-                                                    <span>{drop.path}</span>
-                                                </>
-                                            </p>
-                                            <div class="block-drop-files">
-                                                {products.map((p) => (
-                                                    <button
-                                                        type="button"
-                                                        class="block-drop-file"
-                                                        data-product-open={p.id}
-                                                    >
-                                                        <img
-                                                            src={p.photos[0]}
-                                                            alt=""
-                                                        />
-                                                        <span>{fileName(p.name)}</span>
-                                                    </button>
-                                                ))}
-                                            </div>
-                                        </div>
+                                        <Lab
+                                            folders={labFolders}
+                                            path={'c:\\southsidedinero\\lab'}
+                                        />
                                     </Window>
                                 </>
                             )

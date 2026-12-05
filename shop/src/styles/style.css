@@ -803,6 +803,7 @@ img {
   flex-direction: column;
   gap: 18px;
   height: 100%;
+  max-height: 240px;
   background-image: var(--hero-bg, url("/img/roertj-t.png"));
   background-size: cover;
   background-position: center;

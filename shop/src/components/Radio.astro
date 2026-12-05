@@ -10,6 +10,9 @@ interface Props {
 
 const { radioCards, bpmFilters } = Astro.props;
 
+// "up next" shows this many tracks per page (same number in the script).
+const QUEUE_PAGE = 32;
+
 // The filters next to play/stop: the bpm choices from the admin and the
 // years that have beats. Each choice shows how many beats it holds and hides
 // when it holds none. A bpm choice's value is "min-max" (either side may be
@@ -154,7 +157,7 @@ const filters = [
         <h2 class="radio-queue-head">up next</h2>
         <ul class="radio-queue-list" id="queue-next">
           {radioCards.slice(1).map((card, i) => (
-            <li class="radio-queue-item" data-index={i + 1}>
+            <li class="radio-queue-item" data-index={i + 1} data-off-page={i >= QUEUE_PAGE ? "" : undefined}>
               <button type="button" data-skip-to={i + 1}>
                 {card.file}
                 {card.sold && <span class="radio-queue-sold"> [sold]</span>}
@@ -165,6 +168,13 @@ const filters = [
             </li>
           ))}
         </ul>
+        {radioCards.length - 1 > QUEUE_PAGE && (
+          <div class="radio-queue-pager" id="queue-pager">
+            <button type="button" id="queue-page-prev" aria-label="previous page">‹</button>
+            <span id="queue-page">1 / {Math.ceil((radioCards.length - 1) / QUEUE_PAGE)}</span>
+            <button type="button" id="queue-page-next" aria-label="next page">›</button>
+          </div>
+        )}
       </nav>
     )
   }
@@ -491,7 +501,39 @@ const filters = [
         item.classList.toggle("is-playing", i === 0);
         item.hidden = card.hidden;
       });
+      paginate();
     }
+
+    /* ---------- "up next" pages ---------- */
+    // 32 tracks a page, counted over what the filter leaves. The page stays
+    // put when the radio moves on; it only shrinks back if it runs out.
+    const QUEUE_PAGE = 32;
+    let page = 0;
+    const pager = document.getElementById("queue-pager");
+    const pageLabel = document.getElementById("queue-page");
+    const pagePrev = document.getElementById("queue-page-prev") as HTMLButtonElement | null;
+    const pageNext = document.getElementById("queue-page-next") as HTMLButtonElement | null;
+
+    function paginate() {
+      if (!nextList) return;
+      const shown = Array.from(nextList.querySelectorAll<HTMLElement>(".radio-queue-item")).filter((item) => !item.hidden);
+      const pages = Math.max(1, Math.ceil(shown.length / QUEUE_PAGE));
+      page = Math.min(page, pages - 1);
+      nextList.querySelectorAll<HTMLElement>(".radio-queue-item").forEach((item) => item.removeAttribute("data-off-page"));
+      shown.forEach((item, i) => item.toggleAttribute("data-off-page", Math.floor(i / QUEUE_PAGE) !== page));
+      if (pager) pager.hidden = pages < 2;
+      if (pageLabel) pageLabel.textContent = `${page + 1} / ${pages}`;
+      if (pagePrev) pagePrev.disabled = page === 0;
+      if (pageNext) pageNext.disabled = page >= pages - 1;
+    }
+    pagePrev?.addEventListener("click", () => {
+      page--;
+      paginate();
+    });
+    pageNext?.addEventListener("click", () => {
+      page++;
+      paginate();
+    });
 
     /* ---------- Filters (bpm, year) ---------- */
     // A bpm choice is "min-max" from the frontmatter, either side possibly
@@ -874,6 +916,38 @@ const filters = [
   .radio-queue-item:not(.is-playing) .radio-buy {
     display: none;
   }
+  .radio-queue-item[data-off-page] {
+    display: none;
+  }
+  .radio-queue-pager {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: "Tiny5", sans-serif;
+    font-size: 14px;
+  }
+  .radio-queue-pager[hidden] {
+    display: none;
+  }
+  .radio-queue-pager button {
+    min-width: 32px;
+    padding: 2px 8px;
+    background-color: #bdbdbd;
+    border: 2px solid #000300;
+    border-bottom-width: 4px;
+    font-family: "Tiny5", sans-serif;
+    font-size: 16px;
+    line-height: 1;
+    color: #000300;
+    cursor: crosshair;
+  }
+  .radio-queue-pager button:hover:not(:disabled) {
+    background-color: #00ff2f;
+  }
+  .radio-queue-pager button:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
   .radio-queue-sold {
     color: #c8102e;
   }
@@ -956,6 +1030,9 @@ const filters = [
     padding: 0 94px;
     gap: 60px;
     overflow: visible;
+    /* Only out on the desktop; docked in the window the deck has no frame. */
+    border: 4px solid ghostwhite;
+    border-right: 0px;
   }
   /* The radio mark, riding the right edge of the panel. */
   .radio-stage[data-ejected] .radio-deck::after {
@@ -992,11 +1069,14 @@ const filters = [
      card and half of the next on a phone, which is the layout astroland's
      24px padding was drawn for. */
   @media screen and (max-width: 576px) {
+    /* The same picture, just smaller: zoom shrinks the type, the cards and
+       their spacing together (and scales the offsets below with them). */
     .radio-stage[data-ejected] {
       left: 50px;
       right: 0;
       width: auto;
       bottom: 100px;
+      zoom: 0.6;
     }
     .radio-stage[data-ejected] .radio-head-title {
       text-indent: -32px;

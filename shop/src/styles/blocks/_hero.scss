@@ -8,6 +8,7 @@
     flex-direction: column;
     gap: 18px;
     height: 100%;
+    max-height: 240px;
     // The photo can be changed in the admin (Teksten → Bovenaan → Achtergrondfoto);
     // the page then sets --hero-bg. Without one, this photo is used.
     background-image: var(--hero-bg, url('/img/roertj-t.png'));

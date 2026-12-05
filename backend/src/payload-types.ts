@@ -73,6 +73,7 @@ export interface Config {
     beats: Beat;
     'beat-previews': BeatPreview;
     'beat-files': BeatFile;
+    'lab-folders': LabFolder;
     media: Media;
     users: User;
     'payload-kv': PayloadKv;
@@ -88,6 +89,7 @@ export interface Config {
     beats: BeatsSelect<false> | BeatsSelect<true>;
     'beat-previews': BeatPreviewsSelect<false> | BeatPreviewsSelect<true>;
     'beat-files': BeatFilesSelect<false> | BeatFilesSelect<true>;
+    'lab-folders': LabFoldersSelect<false> | LabFoldersSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
@@ -338,6 +340,33 @@ export interface Subscriber {
   createdAt: string;
 }
 /**
+ * De mappen in het "lab"-venster op de site. Zolang hier niets staat, toont het lab één map drop_001 met alle producten.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "lab-folders".
+ */
+export interface LabFolder {
+  id: string;
+  /**
+   * Zoals hij in het lab staat, bijv. drop_001 of rojo_shoot.
+   */
+  name: string;
+  /**
+   * Laag eerst.
+   */
+  order?: number | null;
+  /**
+   * Openen in de product-popup. Alleen gepubliceerde producten verschijnen.
+   */
+  products?: (string | Product)[] | null;
+  /**
+   * Openen groot in een fotoviewer. Komen na de producten, in deze volgorde.
+   */
+  photos?: (string | Media)[] | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "users".
  */
@@ -414,6 +443,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'beat-files';
         value: string | BeatFile;
+      } | null)
+    | ({
+        relationTo: 'lab-folders';
+        value: string | LabFolder;
       } | null)
     | ({
         relationTo: 'media';
@@ -594,6 +627,18 @@ export interface BeatFilesSelect<T extends boolean = true> {
   height?: T;
   focalX?: T;
   focalY?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "lab-folders_select".
+ */
+export interface LabFoldersSelect<T extends boolean = true> {
+  name?: T;
+  order?: T;
+  products?: T;
+  photos?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

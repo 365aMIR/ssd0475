@@ -1,0 +1,254 @@
+@use '../utils/variables' as *;
+
+// The lab window (components/Lab.astro). The file tiles inside a folder are
+// the drop tiles from blocks/_drop.scss.
+.block-lab {
+    // Lets the layout follow the window's width, not the screen's (see the
+    // @container rule at the bottom).
+    container: lab / inline-size;
+
+    &-home[hidden],
+    &-explorer[hidden] {
+        display: none;
+    }
+
+    // Big folders, the first image of each peeking out of the top.
+    &-folders {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+    }
+
+    &-folder {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+        padding: 26px 8px 12px;
+        background-color: $white;
+        border: 2px solid $black;
+        color: $black;
+        cursor: crosshair;
+
+        &:hover,
+        &:focus-visible {
+            background-color: $green;
+        }
+
+        &:hover .block-lab-folder-peek {
+            transform: rotate(-3deg) translateY(-6px);
+        }
+    }
+
+    &-folder-icon {
+        position: relative;
+        display: block;
+        width: 112px;
+        height: 92px;
+
+        svg {
+            position: relative;
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+    }
+
+    &-folder-peek {
+        position: absolute;
+        left: 22%;
+        top: -10%;
+        width: 58%;
+        aspect-ratio: 1 / 1;
+        object-fit: cover;
+        background-color: $white;
+        border: 2px solid $black;
+        transform: rotate(-6deg);
+        transition: transform 0.15s;
+    }
+
+    &-folder-name {
+        max-width: 100%;
+        font-family: $tiny5;
+        font-size: 15px;
+        overflow-wrap: anywhere;
+    }
+
+    &-folder-count {
+        font-family: $space-mono;
+        font-size: 11px;
+        color: $darkgrey;
+    }
+
+    // Inside a folder: the tree next to the files.
+    &-split {
+        display: grid;
+        grid-template-columns: 150px minmax(0, 1fr);
+        gap: 10px;
+        align-items: start;
+    }
+
+    &-tree {
+        display: flex;
+        flex-direction: column;
+        padding: 4px 0;
+        background-color: $white;
+        border: 2px solid $black;
+    }
+
+    &-tree-item {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+        padding: 3px 8px 3px 22px;
+        background: none;
+        border: none;
+        color: $black;
+        font-family: $tiny5;
+        font-size: 13px;
+        text-align: left;
+        overflow-wrap: anywhere;
+        cursor: crosshair;
+
+        &.root {
+            padding-left: 6px;
+        }
+
+        svg {
+            flex: none;
+            width: 16px;
+            height: 13px;
+        }
+
+        &:hover {
+            background-color: $green;
+        }
+
+        &[aria-current='true'] {
+            background-color: $navy;
+            color: $white;
+        }
+    }
+
+    &-files .block-drop-files[hidden] {
+        display: none;
+    }
+
+    &-empty {
+        grid-column: 1 / -1;
+        font-family: $tiny5;
+        font-size: 14px;
+        color: $darkgrey;
+    }
+
+    // Photo viewer.
+    &-viewer {
+        width: min(760px, calc(100vw - 24px));
+        max-height: calc(100dvh - 24px);
+        padding: 0;
+        border: none;
+        background: transparent;
+        overflow: auto;
+
+        &::backdrop {
+            background-color: rgba(0, 3, 0, 0.5);
+        }
+
+        &:focus {
+            outline: none;
+        }
+    }
+
+    &-viewer-img {
+        display: block;
+        width: 100%;
+        max-height: calc(100dvh - 140px);
+        object-fit: contain;
+        background-color: $black;
+    }
+
+    &-viewer-bar {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        padding: 8px;
+        font-family: $tiny5;
+        font-size: 14px;
+
+        button {
+            min-width: 36px;
+            padding: 2px 8px;
+            background-color: #bdbdbd;
+            border: 2px solid $black;
+            border-bottom-width: 4px;
+            font-family: $tiny5;
+            font-size: 18px;
+            line-height: 1;
+            color: $black;
+            cursor: crosshair;
+
+            &:hover {
+                background-color: $green;
+            }
+        }
+    }
+
+    // The path bar inside a folder: the path gives way (…) before the count does.
+    &-path {
+        align-items: center;
+        white-space: nowrap;
+
+        > span {
+            flex: none;
+        }
+    }
+
+    &-path-text {
+        flex: 0 1 auto !important;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    &-up {
+        display: none;
+        flex: none;
+        padding: 3px 10px;
+        background-color: $midgrey;
+        border: 2px solid $black;
+        border-bottom-width: 4px;
+        font-family: $tiny5;
+        font-size: 14px;
+        line-height: 1;
+        color: $black;
+        cursor: crosshair;
+
+        &:hover {
+            background-color: $green;
+        }
+    }
+
+    // Narrow window (dragged smaller, or a phone): no tree, a "↑ lab" button
+    // instead, and the files get the full width.
+    @container lab (max-width: 440px) {
+        &-tree {
+            display: none;
+        }
+
+        &-split {
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+        &-up {
+            display: block;
+        }
+
+        &-folder-icon {
+            width: 88px;
+            height: 72px;
+        }
+    }
+}

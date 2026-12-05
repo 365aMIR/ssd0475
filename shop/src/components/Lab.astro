@@ -1,0 +1,303 @@
+---
+/**
+ * The "lab" window: folders of products and photos (admin: Website → Lab
+ * mappen, data from lib/lab.server.ts).
+ *
+ * Two views in one window. First every folder as a big yellow folder with its
+ * first image peeking out. Clicking one turns the window into an explorer:
+ * the folder tree on the left, that folder's files on the right. "lab" at the
+ * top of the tree goes back. In a narrow window (or on a phone) the tree
+ * makes way for a "↑ lab" button, so the files keep their width. Products open the product popup
+ * (data-product-open, shop-client.ts); photos open the photo viewer below.
+ * Styles: blocks/_lab.scss (files reuse the drop tiles, blocks/_drop.scss).
+ */
+import type { LabFolder } from '../lib/lab.server';
+
+interface Props {
+    folders: LabFolder[];
+    /** Shown in the path bar, e.g. c:\southsidedinero\lab */
+    path: string;
+}
+
+const { folders, path } = Astro.props;
+const count = (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`;
+---
+
+<div
+    class="block-lab"
+    data-lab
+>
+    <!-- The folders -->
+    <section
+        class="block-lab-home"
+        data-lab-home
+    >
+        <p class="block-drop-path">
+            <span>{count(folders.length)}</span>
+            <span>{path}</span>
+        </p>
+        <div class="block-lab-folders">
+            {
+                folders.map((folder, i) => {
+                    const peek = folder.files.find((f) => f.img)?.img;
+                    return (
+                        <button
+                            type="button"
+                            class="block-lab-folder"
+                            data-lab-open={i}
+                        >
+                            <span class="block-lab-folder-icon">
+                                {peek && (
+                                    <img
+                                        class="block-lab-folder-peek"
+                                        src={peek}
+                                        alt=""
+                                        loading="lazy"
+                                    />
+                                )}
+                                <svg
+                                    viewBox="0 0 56 46"
+                                    aria-hidden="true"
+                                >
+                                    <path
+                                        d="M2 8h18l5 5h29v31H2z"
+                                        fill="#f5ee5a"
+                                        stroke="#000300"
+                                        stroke-width="2"
+                                    />
+                                    <path
+                                        d="M2 16h52"
+                                        stroke="#000300"
+                                        stroke-width="2"
+                                    />
+                                </svg>
+                            </span>
+                            <span class="block-lab-folder-name">{folder.name}</span>
+                            <span class="block-lab-folder-count">{count(folder.files.length)}</span>
+                        </button>
+                    );
+                })
+            }
+        </div>
+    </section>
+
+    <!-- Inside a folder: tree left, files right -->
+    <section
+        class="block-lab-explorer"
+        data-lab-explorer
+        hidden
+    >
+        <p class="block-drop-path block-lab-path">
+            <!-- Only in a narrow window, where the tree is hidden. -->
+            <button
+                type="button"
+                class="block-lab-up"
+                data-lab-home-link
+            >
+                ↑ lab
+            </button>
+            <span data-lab-count></span>
+            <span
+                class="block-lab-path-text"
+                data-lab-path
+            ></span>
+        </p>
+        <div class="block-lab-split">
+            <nav
+                class="block-lab-tree"
+                aria-label="lab"
+            >
+                <button
+                    type="button"
+                    class="block-lab-tree-item root"
+                    data-lab-home-link
+                >
+                    <svg
+                        viewBox="0 0 56 46"
+                        aria-hidden="true"
+                        ><path
+                            d="M2 8h18l5 5h29v31H2z"
+                            fill="#f5ee5a"
+                            stroke="#000300"
+                            stroke-width="3"></path></svg
+                    >
+                    lab
+                </button>
+                {
+                    folders.map((folder, i) => (
+                        <button
+                            type="button"
+                            class="block-lab-tree-item"
+                            data-lab-open={i}
+                        >
+                            <svg
+                                viewBox="0 0 56 46"
+                                aria-hidden="true"
+                            >
+                                <path
+                                    d="M2 8h18l5 5h29v31H2z"
+                                    fill="#f5ee5a"
+                                    stroke="#000300"
+                                    stroke-width="3"
+                                />
+                            </svg>
+                            {folder.name}
+                        </button>
+                    ))
+                }
+            </nav>
+
+            <div class="block-lab-files">
+                {
+                    folders.map((folder, i) => (
+                        <div
+                            class="block-drop-files"
+                            data-lab-folder={i}
+                            data-name={folder.name}
+                            data-count={count(folder.files.length)}
+                            hidden
+                        >
+                            {folder.files.map((file) =>
+                                file.kind === 'product' ? (
+                                    <button
+                                        type="button"
+                                        class="block-drop-file"
+                                        data-product-open={file.id}
+                                    >
+                                        <img
+                                            src={file.img}
+                                            alt=""
+                                            loading="lazy"
+                                        />
+                                        <span>{file.name}</span>
+                                    </button>
+                                ) : (
+                                    <button
+                                        type="button"
+                                        class="block-drop-file"
+                                        data-lab-photo={file.img}
+                                        data-lab-photo-name={file.name}
+                                    >
+                                        <img
+                                            src={file.img}
+                                            alt=""
+                                            loading="lazy"
+                                        />
+                                        <span>{file.name}</span>
+                                    </button>
+                                ),
+                            )}
+                            {folder.files.length === 0 && <p class="block-lab-empty">this folder is empty</p>}
+                        </div>
+                    ))
+                }
+            </div>
+        </div>
+    </section>
+
+    <!-- Photo viewer -->
+    <dialog
+        class="block-lab-viewer"
+        data-lab-viewer
+        aria-label="photo"
+    >
+        <div class="block-beat-window">
+            <header class="block-beat-window-bar">
+                <span data-lab-viewer-name></span>
+                <form method="dialog">
+                    <button
+                        class="block-beat-window-x"
+                        aria-label="Close"
+                    >
+                        x
+                    </button>
+                </form>
+            </header>
+            <img
+                class="block-lab-viewer-img"
+                data-lab-viewer-img
+                alt=""
+            />
+            <footer class="block-lab-viewer-bar">
+                <button
+                    type="button"
+                    data-lab-viewer-step="-1"
+                    aria-label="previous photo">‹</button
+                >
+                <span data-lab-viewer-count></span>
+                <button
+                    type="button"
+                    data-lab-viewer-step="1"
+                    aria-label="next photo">›</button
+                >
+            </footer>
+        </div>
+    </dialog>
+</div>
+
+<script>
+    const root = document.querySelector<HTMLElement>('[data-lab]');
+    if (root) {
+        const home = root.querySelector<HTMLElement>('[data-lab-home]')!;
+        const explorer = root.querySelector<HTMLElement>('[data-lab-explorer]')!;
+        const pathEl = root.querySelector<HTMLElement>('[data-lab-path]')!;
+        const countEl = root.querySelector<HTMLElement>('[data-lab-count]')!;
+        const basePath = root.querySelector('[data-lab-home] .block-drop-path span:last-child')?.textContent ?? '';
+        const folders = Array.from(root.querySelectorAll<HTMLElement>('[data-lab-folder]'));
+        const treeItems = Array.from(root.querySelectorAll<HTMLElement>('.block-lab-tree [data-lab-open]'));
+
+        const openFolder = (i: number) => {
+            folders.forEach((f, j) => (f.hidden = j !== i));
+            treeItems.forEach((t, j) => t.setAttribute('aria-current', String(j === i)));
+            const folder = folders[i];
+            pathEl.textContent = `${basePath}\\${folder?.dataset.name ?? ''}`;
+            countEl.textContent = folder?.dataset.count ?? '';
+            home.hidden = true;
+            explorer.hidden = false;
+        };
+        const goHome = () => {
+            explorer.hidden = true;
+            home.hidden = false;
+        };
+
+        root.querySelectorAll<HTMLElement>('[data-lab-open]').forEach((b) => b.addEventListener('click', () => openFolder(Number(b.dataset.labOpen))));
+        root.querySelectorAll('[data-lab-home-link]').forEach((b) => b.addEventListener('click', goHome));
+
+        // Photo viewer: steps through the photos of the open folder.
+        const viewer = root.querySelector<HTMLDialogElement>('[data-lab-viewer]')!;
+        const img = root.querySelector<HTMLImageElement>('[data-lab-viewer-img]')!;
+        const nameEl = root.querySelector<HTMLElement>('[data-lab-viewer-name]')!;
+        const counter = root.querySelector<HTMLElement>('[data-lab-viewer-count]')!;
+        let photos: HTMLElement[] = [];
+        let at = 0;
+
+        const show = () => {
+            const p = photos[at];
+            if (!p) return;
+            img.src = p.dataset.labPhoto ?? '';
+            nameEl.textContent = p.dataset.labPhotoName ?? '';
+            counter.textContent = `${at + 1} / ${photos.length}`;
+        };
+        root.querySelectorAll<HTMLElement>('[data-lab-photo]').forEach((p) =>
+            p.addEventListener('click', () => {
+                photos = Array.from(p.parentElement?.querySelectorAll<HTMLElement>('[data-lab-photo]') ?? []);
+                at = photos.indexOf(p);
+                show();
+                viewer.showModal();
+            }),
+        );
+        const step = (d: number) => {
+            if (!photos.length) return;
+            at = (at + d + photos.length) % photos.length;
+            show();
+        };
+        root.querySelectorAll<HTMLElement>('[data-lab-viewer-step]').forEach((b) => b.addEventListener('click', () => step(Number(b.dataset.labViewerStep))));
+        viewer.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft') step(-1);
+            if (e.key === 'ArrowRight') step(1);
+        });
+        viewer.addEventListener('click', (e) => {
+            if (e.target === viewer) viewer.close();
+        });
+    }
+</script>
