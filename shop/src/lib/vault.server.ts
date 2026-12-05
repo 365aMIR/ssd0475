@@ -11,40 +11,68 @@ import { backendFetch, hasBackend } from './backend.server';
  */
 const PIN_HASH = '982d3994761cb91e24a4ee16f54db6e5df4d66e9f0c97a4996e59d738810d38e';
 
+export interface VaultSong {
+    name: string;
+    tag: string;
+    /** /api/vault-song with the song's number and a pass that expires. */
+    src: string;
+}
+
 export interface VaultContents {
     title: string;
     note: string;
     items: { label: string; href: string }[];
-    /** The song player; null when no song is set. `src` carries a pass that expires. */
-    song: { name: string; tag: string; src: string } | null;
+    /** The tracklist; empty = no player. */
+    songs: VaultSong[];
 }
 
 /** Without the admin (or before anything is saved there). */
-const FALLBACK: VaultContents = { title: 'kloesoe', note: '', items: [], song: null };
+const FALLBACK: VaultContents = { title: 'kloesoe', note: '', items: [], songs: [] };
+
+type FileRef = { filename?: string | null } | string | null | undefined;
+interface AdminVault {
+    title?: string | null;
+    note?: string | null;
+    songs?: { file?: FileRef; name?: string | null; tag?: string | null }[] | null;
+    song?: FileRef;
+    songName?: string | null;
+    songTag?: string | null;
+}
+
+const fileOf = (ref: FileRef) => (ref && typeof ref === 'object' ? (ref.filename ?? null) : null);
+
+/** The songs with their stored file name, in order. Falls back to the single song from before the list. */
+function songsOf(v: AdminVault) {
+    const list = (v.songs ?? []).flatMap((s) => {
+        const file = fileOf(s.file);
+        return file ? [{ file, name: s.name || 'kloesoe', tag: s.tag ?? '' }] : [];
+    });
+    if (list.length) return list;
+    const file = fileOf(v.song);
+    return file ? [{ file, name: v.songName || 'kloesoe', tag: v.songTag ?? '' }] : [];
+}
+
+async function loadVault(): Promise<AdminVault | null> {
+    if (!hasBackend()) return null;
+    const res = await backendFetch('/api/globals/vault?depth=1');
+    return res.ok ? ((await res.json()) as AdminVault) : null;
+}
 
 /**
  * What's behind the door, from the admin (Website → Kluis). Only called
- * after a correct code. The song's file name stays here on the server; the
- * browser gets /api/vault-song with a pass instead.
+ * after a correct code. The songs' file names stay here on the server; the
+ * browser gets /api/vault-song links with a pass instead.
  */
 export async function vaultContents(): Promise<VaultContents> {
-    if (!hasBackend()) return FALLBACK;
     try {
-        const res = await backendFetch('/api/globals/vault?depth=1');
-        if (!res.ok) return FALLBACK;
-        const v = (await res.json()) as {
-            title?: string | null;
-            note?: string | null;
-            songName?: string | null;
-            songTag?: string | null;
-            song?: { filename?: string | null } | string | null;
-        };
-        const file = typeof v.song === 'object' ? v.song?.filename : null;
+        const v = await loadVault();
+        if (!v) return FALLBACK;
+        const pass = songPass();
         return {
             title: v.title || FALLBACK.title,
             note: v.note ?? '',
             items: [],
-            song: file ? { name: v.songName || 'kloesoe', tag: v.songTag ?? '', src: `/api/vault-song?pass=${songPass()}` } : null,
+            songs: songsOf(v).map((s, i) => ({ name: s.name, tag: s.tag, src: `/api/vault-song?n=${i}&pass=${pass}` })),
         };
     } catch (error) {
         console.error('[vault] could not load the contents from the admin:', error);
@@ -52,13 +80,10 @@ export async function vaultContents(): Promise<VaultContents> {
     }
 }
 
-/** The song's stored file name, for /api/vault-song. */
-export async function vaultSongFile(): Promise<string | null> {
-    if (!hasBackend()) return null;
-    const res = await backendFetch('/api/globals/vault?depth=1');
-    if (!res.ok) return null;
-    const song = ((await res.json()) as { song?: { filename?: string | null } | string | null }).song;
-    return typeof song === 'object' ? (song?.filename ?? null) : null;
+/** The stored file name of song number n, for /api/vault-song. */
+export async function vaultSongFile(n: number): Promise<string | null> {
+    const v = await loadVault();
+    return v ? (songsOf(v)[n]?.file ?? null) : null;
 }
 
 /*

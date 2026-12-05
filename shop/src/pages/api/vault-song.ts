@@ -4,14 +4,15 @@ import { checkSongPass, vaultSongFile } from '../../lib/vault.server';
 
 export const prerender = false;
 
-// GET /api/vault-song?pass=… — the song in the vault (admin: Website → Kluis).
+// GET /api/vault-song?n=0&pass=… — song number n in the vault (admin: Website → Kluis).
 // The pass only comes with a correct code (api/vault.ts). The file itself is
 // private on Bunny, fetched from the admin with the shop's API key. Range
 // requests are passed on, so the player can skip ahead.
 export const GET: APIRoute = async ({ url, request }) => {
     if (!checkSongPass(url.searchParams.get('pass') ?? '')) return new Response('Locked', { status: 403 });
 
-    const file = await vaultSongFile();
+    const n = Number(url.searchParams.get('n') ?? 0);
+    const file = Number.isInteger(n) && n >= 0 ? await vaultSongFile(n) : null;
     if (!file) return new Response('Not found', { status: 404 });
 
     const range = request.headers.get('range');

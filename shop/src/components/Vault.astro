@@ -114,9 +114,10 @@
         const clock = (seconds: number) =>
             Number.isFinite(seconds) ? `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}` : '-:--';
 
-        // The song behind the door: the same player as mama's tuin (EP),
-        // one blue track row with its label, under the title box.
-        const player = (song: Song) => {
+        // The songs behind the door: the same player as mama's tuin (EP).
+        // One progress bar on top, one row per song; the current row is blue,
+        // and the next song starts when one ends.
+        const player = (songs: Song[]) => {
             const wrap = el('div', 'block-vault-player');
             const bar = el('div', 'block-ep-player');
             const progress = el('div', 'block-ep-progress');
@@ -125,43 +126,75 @@
             progress.append(fill);
             bar.append(progress, time);
 
-            const list = el('ul', 'block-ep-tracks');
-            const li = document.createElement('li');
-            const track = el('button', 'block-ep-track');
-            track.type = 'button';
-            track.setAttribute('aria-current', 'true');
-            track.setAttribute('aria-label', `Speel ${song.name}`);
-            const length = el('span', 'block-ep-time', '-:--');
-            track.append(el('span', 'block-ep-nr', '1'), el('span', 'block-ep-name', song.name));
-            if (song.tag) track.append(el('span', 'block-vault-tag', song.tag));
-            track.append(length);
-            li.append(track);
-            list.append(li);
-
             const audio = new Audio();
             audio.preload = 'metadata';
-            audio.src = song.src;
-            audio.addEventListener('loadedmetadata', () => (length.textContent = clock(audio.duration)));
+            let current = 0;
+
+            const list = el('ul', 'block-ep-tracks');
+            const rows = songs.map((song, i) => {
+                const li = document.createElement('li');
+                const track = el('button', 'block-ep-track');
+                track.type = 'button';
+                track.setAttribute('aria-label', `Speel ${song.name}`);
+                const length = el('span', 'block-ep-time', '-:--');
+                track.append(el('span', 'block-ep-nr', String(i + 1)), el('span', 'block-ep-name', song.name));
+                if (song.tag) track.append(el('span', 'block-vault-tag', song.tag));
+                track.append(length);
+                li.append(track);
+                list.append(li);
+
+                // Each row learns its own length without loading the whole file.
+                const probe = new Audio();
+                probe.preload = 'metadata';
+                probe.src = song.src;
+                probe.addEventListener('loadedmetadata', () => (length.textContent = clock(probe.duration)));
+
+                track.addEventListener('click', () => {
+                    if (i === current && audio.src) {
+                        if (audio.paused) audio.play().catch(() => {});
+                        else audio.pause();
+                    } else select(i, true);
+                });
+                return track;
+            });
+
+            const sync = () =>
+                rows.forEach((row, i) => {
+                    row.setAttribute('aria-current', String(i === current));
+                    row.classList.toggle('is-playing', i === current && !audio.paused);
+                });
+
+            function select(i: number, play: boolean) {
+                current = i;
+                audio.src = songs[i].src;
+                fill.style.width = '0%';
+                time.textContent = '0:00';
+                sync();
+                if (play) audio.play().catch(() => {});
+            }
+
             audio.addEventListener('timeupdate', () => {
                 time.textContent = clock(audio.currentTime);
                 fill.style.width = audio.duration ? `${(audio.currentTime / audio.duration) * 100}%` : '0%';
             });
-            const sync = () => track.classList.toggle('is-playing', !audio.paused);
             audio.addEventListener('play', sync);
             audio.addEventListener('pause', sync);
-            audio.addEventListener('ended', sync);
-            track.addEventListener('click', () => (audio.paused ? audio.play().catch(() => {}) : audio.pause()));
+            audio.addEventListener('ended', () => {
+                if (current < songs.length - 1) select(current + 1, true);
+                else sync();
+            });
             progress.addEventListener('click', (e) => {
                 if (!audio.duration) return;
                 const box = progress.getBoundingClientRect();
                 audio.currentTime = ((e.clientX - box.left) / box.width) * audio.duration;
             });
 
+            select(0, false);
             wrap.append(bar, list);
             return wrap;
         };
 
-        const open = (vault: { title: string; note: string; items: { label: string; href: string }[]; song?: Song | null }) => {
+        const open = (vault: { title: string; note: string; items: { label: string; href: string }[]; songs?: Song[] }) => {
             const title = el('h3', 'block-vault-title', vault.title);
             inside.replaceChildren(title);
             if (vault.note) inside.append(el('p', 'block-vault-note', vault.note));
@@ -177,7 +210,7 @@
                 inside.append(list);
             }
             inside.hidden = false;
-            if (vault.song) inside.after(player(vault.song));
+            if (vault.songs?.length) inside.after(player(vault.songs));
             root.querySelector<HTMLElement>('.block-vault-door')!.hidden = true;
         };
 

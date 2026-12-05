@@ -836,13 +836,21 @@ export interface Vault {
    */
   note?: string | null;
   /**
-   * Speelt in de kluis na de juiste code. Leeg = geen speler.
+   * Spelen in de kluis na de juiste code, in deze volgorde (sleep om te ordenen). Geen liedjes = geen speler.
    */
+  songs?:
+    | {
+        file: string | BeatFile;
+        name: string;
+        /**
+         * Het gele labeltje. Leeg = geen label.
+         */
+        tag?: string | null;
+        id?: string | null;
+      }[]
+    | null;
   song?: (string | null) | BeatFile;
   songName?: string | null;
-  /**
-   * Het gele labeltje. Leeg = geen label.
-   */
   songTag?: string | null;
   updatedAt?: string | null;
   createdAt?: string | null;
@@ -971,6 +979,14 @@ export interface SiteContentSelect<T extends boolean = true> {
 export interface VaultSelect<T extends boolean = true> {
   title?: T;
   note?: T;
+  songs?:
+    | T
+    | {
+        file?: T;
+        name?: T;
+        tag?: T;
+        id?: T;
+      };
   song?: T;
   songName?: T;
   songTag?: T;
