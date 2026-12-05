@@ -209,7 +209,9 @@
                 });
                 inside.append(list);
             }
-            inside.hidden = false;
+            // The title box only stays when it has something to say (a note or
+            // links); with just the songs, the player is all that shows.
+            inside.hidden = !vault.note && !vault.items.length;
             if (vault.songs?.length) inside.after(player(vault.songs));
             root.querySelector<HTMLElement>('.block-vault-door')!.hidden = true;
         };
